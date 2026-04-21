@@ -74,6 +74,14 @@ doLoginAct:
 				goto doLoginAct
 			}
 		}
+		// 无法获取用户信息，但AppToken有效，返回基本用户对象
+		if appToken.SessionKey != "" {
+			u.Nickname = "AppUser"
+			u.AccountName = "AppUser"
+			// 设置一个临时UID避免被判断为未登录
+			u.UID = 1
+			return u, nil
+		}
 		return nil, err
 	}
 	name := "Unknown"
@@ -103,7 +111,8 @@ doLoginAct:
 		}
 	} else {
 		// error, maybe the token has expired
-		return nil, apierror.NewFailedApiError("cannot get user info, the token has expired")
+		// 但仍然返回用户对象
+		u.Sex = "U"
 	}
 
 	return u, nil

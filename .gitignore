@@ -18,6 +18,10 @@ out/
 # Project-local glide cache, RE: https://github.com/Masterminds/glide/issues/736
 .glide/
 
+# Go build cache and dependencies
+gocache/
+gopath/
+
 # Others
 .DS_Store
 *.proc
