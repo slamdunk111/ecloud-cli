@@ -27,6 +27,9 @@
 - [关于](#关于)
 - [特色](#特色)
 - [如何安装](#如何安装)
+  - [Go 语言安装（国内网络环境）](#go-语言安装国内网络环境)
+  - [Go 依赖包下载（解决网络问题）](#go-依赖包下载解决网络问题)
+  - [从源码编译](#从源码编译推荐)
   - [直接下载安装](#直接下载安装)
   - [apt安装](#apt安装)
   - [yum安装](#yum安装)
@@ -46,6 +49,7 @@
   - [更多命令](#更多命令)
 - [常见问题](#常见问题)
   * [1. 如何开启Debug调试日志](#1-如何开启Debug调试日志)
+  * [2. 网络问题解决方案](#2-网络问题解决方案)
 - [交流反馈](#交流反馈)
 - [鸣谢](#鸣谢)
 
@@ -58,6 +62,135 @@
 ### 环境要求
 - Go 1.22+ （推荐 1.22.0 或更高版本）
 - Git
+
+### Go 语言安装（国内网络环境）
+
+由于 Go 官方下载地址 `go.dev` 在国内访问不稳定，建议使用以下方式安装：
+
+#### Windows 安装 Go
+
+**方法一：使用 winget（推荐）**
+```powershell
+winget install GoLang.Go
+```
+安装完成后重启终端，验证安装：
+```powershell
+go version
+```
+
+**方法二：使用国内镜像下载 MSI 安装包**
+```powershell
+# 从中科大镜像下载 Go 1.22.0
+curl -L -o go1.22.0.windows-amd64.msi https://mirrors.ustc.edu.cn/golang/go1.22.0.windows-amd64.msi
+
+# 安装
+msiexec /i go1.22.0.windows-amd64.msi /quiet /norestart
+
+# 验证（需要重启终端或刷新环境变量）
+$env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+go version
+```
+
+其他国内镜像：
+- 中科大镜像：https://mirrors.ustc.edu.cn/golang/
+- 南京大学镜像：https://mirrors.nju.edu.cn/golang/
+
+#### Linux 安装 Go
+
+```bash
+# 从中科大镜像下载
+wget https://mirrors.ustc.edu.cn/golang/go1.22.0.linux-amd64.tar.gz
+
+# 解压到 /usr/local
+sudo tar -C /usr/local -xzf go1.22.0.linux-amd64.tar.gz
+
+# 配置环境变量
+echo 'export PATH=$PATH:/usr/local/go/bin' >> ~/.bashrc
+source ~/.bashrc
+
+# 验证
+go version
+```
+
+#### macOS 安装 Go
+
+```bash
+# 使用 Homebrew
+brew install go
+
+# 或从中科大镜像下载
+curl -L -o go1.22.0.darwin-amd64.tar.gz https://mirrors.ustc.edu.cn/golang/go1.22.0.darwin-amd64.tar.gz
+sudo tar -C /usr/local -xzf go1.22.0.darwin-amd64.tar.gz
+```
+
+### Go 依赖包下载（解决网络问题）
+
+Go 编译时需要下载依赖包，默认使用 `proxy.golang.org`，在国内经常连接超时。请配置国内镜像：
+
+#### 临时设置（单次编译使用）
+
+**Windows PowerShell:**
+```powershell
+$env:GOPROXY="https://goproxy.cn,direct"
+go build -o cloudpan189-go.exe
+```
+
+**Linux/macOS:**
+```bash
+export GOPROXY="https://goproxy.cn,direct"
+go build -o cloudpan189-go
+```
+
+#### 永久设置（推荐）
+
+**Windows PowerShell:**
+```powershell
+# 设置用户环境变量
+[System.Environment]::SetEnvironmentVariable("GOPROXY", "https://goproxy.cn,direct", "User")
+
+# 或使用 go env 命令
+go env -w GOPROXY="https://goproxy.cn,direct"
+```
+
+**Linux/macOS:**
+```bash
+# 写入 shell 配置文件
+echo 'export GOPROXY="https://goproxy.cn,direct"' >> ~/.bashrc
+source ~/.bashrc
+
+# 或使用 go env 命令
+go env -w GOPROXY="https://goproxy.cn,direct"
+```
+
+#### 可用的国内 Go 代理镜像
+
+| 镜像地址 | 提供方 | 状态 |
+|---------|--------|------|
+| https://goproxy.cn | 七牛云 | 推荐，稳定 |
+| https://goproxy.io | 社区 | 稳定 |
+| https://mirrors.aliyun.com/goproxy/ | 阿里云 | 企业级 |
+| https://mirrors.huaweicloud.com/goproxy/ | 华为云 | 企业级 |
+
+**推荐配置：**
+```bash
+# 多镜像备份，提高稳定性
+GOPROXY="https://goproxy.cn,https://goproxy.io,direct"
+```
+
+#### 网络问题排查
+
+如果编译时出现以下错误：
+```
+dial tcp 142.251.34.209:443: connectex: Connection timed out
+```
+
+说明正在访问 `proxy.golang.org`（官方代理），请确认 GOPROXY 已正确设置：
+```bash
+# 检查当前代理设置
+go env GOPROXY
+
+# 应显示为国内镜像，而非默认的 https://proxy.golang.org
+```
 
 ### Windows 编译步骤
 
@@ -334,6 +467,67 @@ Windows
 ### 第二步
 打开cloudpan189-go命令行程序，任何云盘命令都有类似如下日志输出
 ![](./assets/images/debug-log-screenshot.png)
+
+## 2 网络问题解决方案
+
+### 编译时依赖下载失败
+
+**症状：**
+```
+go: downloading github.com/xxx/xxx@v1.x.x
+dial tcp 142.251.34.209:443: connectex: A connection attempt failed...
+```
+
+**原因：** 默认使用 Go 官方代理 `proxy.golang.org`，国内访问不稳定。
+
+**解决方案：**
+```powershell
+# Windows PowerShell
+$env:GOPROXY="https://goproxy.cn,direct"
+
+# Linux/macOS
+export GOPROXY="https://goproxy.cn,direct"
+```
+
+### Go 安装包下载失败
+
+**症状：**
+```
+winget install GoLang.Go
+InternetOpenUrl() failed. 0x80072ee7 : unknown error
+```
+
+**原因：** `go.dev` 官方站点在国内访问受限。
+
+**解决方案：** 使用国内镜像下载 MSI 安装包：
+```powershell
+# 中科大镜像（推荐）
+curl -L -o go1.22.0.windows-amd64.msi https://mirrors.ustc.edu.cn/golang/go1.22.0.windows-amd64.msi
+msiexec /i go1.22.0.windows-amd64.msi /quiet /norestart
+```
+
+### 天翼云盘登录 IP 校验失败
+
+**症状：**
+```
+{"errorCode":"InvalidSessionKey","errorMsg":"check ip error - curIp=xxx, cookiesIp=xxx"}
+```
+
+**原因：** 天翼云盘 SessionKey 绑定登录时的 IP，IPv4/IPv6 切换或网络变化会导致校验失败。
+
+**解决方案：** 本修复版已自动切换为 AppToken 模式，绕过 IP 校验限制。如仍失败，请确保网络环境稳定。
+
+### 验证 Go 环境配置
+
+```bash
+# 查看所有 Go 环境变量
+go env
+
+# 关键变量检查
+go env GOPROXY   # 应为国内镜像
+go env GOCACHE   # 编译缓存目录
+go env GOPATH    # 依赖包目录
+```
 
 # 交流反馈
 - 原版仓库: [tickstep/cloudpan189-go](https://github.com/tickstep/cloudpan189-go)
