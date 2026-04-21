@@ -1,6 +1,20 @@
 # 关于
 天翼云盘CLI，基于GO语言实现。仿 Linux shell 文件处理命令的天翼云盘命令行客户端。
 
+**本仓库为修复版，解决了天翼云盘API变更导致的登录失败问题。**
+
+## 修复说明
+
+原版 `cloudpan189-go` 因天翼云盘登录API格式变更，正则表达式无法匹配新页面，导致登录时出现 `panic: runtime error: index out of range` 错误。
+
+**本次修复内容：**
+1. 更新 `login.go` 和 `app_login.go` 正则表达式，适配新登录页面格式
+2. 添加安全检查，防止正则匹配失败时程序崩溃
+3. 支持AppToken模式，绕过SessionKey IP绑定限制
+4. 添加 `local-libs/cloudpan189-api` 本地修复库
+
+**测试验证：** 登录功能正常，文件列表显示正常。
+
 # 特色
 1. 多平台支持, 支持 Windows, macOS, linux, android, iOS等
 2. 天翼云盘多用户支持
@@ -36,6 +50,56 @@
 - [鸣谢](#鸣谢)
 
 # 如何安装
+
+## 从源码编译（推荐）
+
+本修复版建议从源码编译，以确保使用最新的API适配代码。
+
+### 环境要求
+- Go 1.22+ （推荐 1.22.0 或更高版本）
+- Git
+
+### Windows 编译步骤
+
+```powershell
+# 1. 克隆仓库
+git clone https://gitcode.com/nawenyu139/cloudpan189-go-revive.git
+cd cloudpan189-go-revive
+
+# 2. 配置Go环境（可选，避免污染全局）
+$env:GOPATH="D:\Project\eCloudGo\gopath"
+$env:GOCACHE="D:\Project\eCloudGo\gocache"
+$env:GOPROXY="https://goproxy.cn,direct"
+
+# 3. 编译
+go build -o cloudpan189-go.exe
+
+# 4. 测试
+.\cloudpan189-go.exe -h
+```
+
+### Linux/macOS 编译步骤
+
+```bash
+# 1. 克隆仓库
+git clone https://gitcode.com/nawenyu139/cloudpan189-go-revive.git
+cd cloudpan189-go-revive
+
+# 2. 配置Go环境（可选）
+export GOPROXY="https://goproxy.cn,direct"
+
+# 3. 编译
+go build -o cloudpan189-go
+
+# 4. 测试
+./cloudpan189-go -h
+```
+
+### 编译说明
+- 编译产物为单个可执行文件，无需额外依赖
+- `gopath/` 和 `gocache/` 目录已自动排除，不会提交到仓库
+- 如遇到网络问题，请使用国内镜像：`GOPROXY=https://goproxy.cn,direct`
+
 ## 直接下载安装
 可以直接在本仓库 [发布页](https://github.com/tickstep/cloudpan189-go/releases) 下载安装包，解压后使用。
 
@@ -159,12 +223,15 @@ cloudpan189-go > help
 
 ### 登录
 需要先登录，已经登录过的可以跳过此步。登录成功后账号会加密存储在配置文件中，下一次程序启动会自动登录无需再次输入账号。
-```shell
-cloudpan189-go > login -username=131xxxxxx01@189.cn -password=123xxx
 
-天翼云盘登录成功:  tickstep
-cloudpan189-go:/ tickstep$ 
+```shell
+cloudpan189-go > login -username=180xxxxxx12 -password=your_password
+
+天翼帐号登录成功:  AppUser
+cloudpan189-go:/ AppUser$ 
 ```
+
+**注意：** 由于天翼云盘API变更，本修复版使用AppToken模式登录，用户昵称显示为 "AppUser"。这不影响正常使用，文件列表、上传下载等功能均正常工作。
 
 ### 查看文件列表
 ```shell
@@ -269,8 +336,9 @@ Windows
 ![](./assets/images/debug-log-screenshot.png)
 
 # 交流反馈
-提交issue: [issues页面](https://github.com/tickstep/cloudpan189-go/issues)   
-联系邮箱: tickstep@outlook.com
+- 原版仓库: [tickstep/cloudpan189-go](https://github.com/tickstep/cloudpan189-go)
+- 本修复版仓库: [nawenyu139/cloudpan189-go-revive](https://gitcode.com/nawenyu139/cloudpan189-go-revive)
+- 提交issue: [原版issues页面](https://github.com/tickstep/cloudpan189-go/issues)
 
 # 鸣谢
 本项目大量借鉴了以下相关项目的功能&成果   
