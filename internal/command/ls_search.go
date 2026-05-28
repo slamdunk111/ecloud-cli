@@ -21,10 +21,10 @@ import (
 	"github.com/tickstep/cloudpan189-go/cmder/cmdtable"
 	"github.com/tickstep/cloudpan189-go/internal/config"
 	"github.com/tickstep/library-go/converter"
-	"github.com/tickstep/library-go/text"
 	"github.com/urfave/cli"
 	"os"
 	"strconv"
+	"strings"
 )
 
 type (
@@ -144,7 +144,7 @@ func RunLs(familyId int64, targetPath string, lsOptions *LsOptions, orderBy clou
 	activeUser := config.Config.ActiveUser()
 	targetPath = activeUser.PathJoin(familyId, targetPath)
 	if targetPath[len(targetPath) - 1] == '/' {
-		targetPath = text.Substr(targetPath, 0, len(targetPath) - 1)
+		targetPath = strings.TrimSuffix(targetPath, "/")
 	}
 
 	targetPathInfo, err := activeUser.PanClient().AppFileInfoByPath(familyId, targetPath)

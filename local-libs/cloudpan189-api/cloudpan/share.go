@@ -19,7 +19,6 @@ import (
 	"fmt"
 	"github.com/tickstep/cloudpan189-api/cloudpan/apierror"
 	"github.com/tickstep/library-go/logger"
-	"github.com/tickstep/library-go/text"
 	"net/url"
 	"strconv"
 	"strings"
@@ -266,7 +265,7 @@ func (p *PanClient) ShareCancel(shareIdList []int64) (bool, *apierror.ApiError) 
 		shareIds += strconv.FormatInt(id, 10) + ","
 	}
 	if strings.LastIndex(shareIds, ",") == (len(shareIds) - 1) {
-		shareIds = text.Substr(shareIds, 0, len(shareIds)-1)
+		shareIds = strings.TrimSuffix(shareIds, ",")
 	}
 
 	fmt.Fprintf(fullUrl, "%s/api/portal/cancelShare.action?shareIdList=%s&ancelType=1",
