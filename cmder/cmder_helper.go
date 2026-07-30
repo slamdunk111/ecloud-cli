@@ -34,6 +34,17 @@ var (
 	}
 )
 
+// ShouldRelogin 判断是否需要走密码重登。
+//
+// 仅当"没有可复用的缓存用户"（activeUser==nil，或 ActiveUID 已设但无匹配条目返回的空 stub UID==0）
+// 时才返回 true。已有缓存用户（UID!=0，含 SetupUserByCookie 在 token 过期时返回的 UID==1 stub，
+// 其仍持有缓存的 AppToken/sessionKey）一律返回 false —— 直接复用其缓存会话，不再每条命令都做
+// 密码登录（这是天翼服务端"密码登录请求次数已达上限"限流的根因，见 main.go checkLoginExpiredAndRelogin）。
+// 缓存 session 真正失效时，由 API 层的 token-expired 惰性刷新（Phase 2）处理。
+func ShouldRelogin(activeUser *config.PanUser) bool {
+	return activeUser == nil || activeUser.UID == 0
+}
+
 func SetApp(app *cli.App) {
 	appInstance = app
 }
