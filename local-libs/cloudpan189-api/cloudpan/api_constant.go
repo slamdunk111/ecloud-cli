@@ -17,5 +17,8 @@ package cloudpan
 const (
 	WEB_URL string = "https://cloud.189.cn"
 	AUTH_URL string = "https://open.e.189.cn/api/logbox/oauth2"
-	API_URL string = "https://api.cloud.189.cn"
 )
+
+// API_URL 为 var（非 const）以便在单测中注入 httptest mock server 覆盖端点，
+// 见 internal/config/pan_user_test.go 的 TestRefreshAppSession_*。运行期取值不变。
+var API_URL string = "https://api.cloud.189.cn"

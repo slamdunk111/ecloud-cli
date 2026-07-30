@@ -311,3 +311,20 @@ func getSessionByAccessToken(accessToken string) (*appRefreshUserSessionResp, *a
 	}
 	return item, nil
 }
+
+// RefreshUserSessionByAccessToken 用 accessToken 刷新 PC session（非密码登录）。
+// 接通原死代码 getSessionByAccessToken，返回含新 sessionKey/sessionSecret/family* 的 AppLoginToken；
+// accessToken 本身不变（在其有效期内可重复刷新），供 PanUser.RefreshAppSession 主动续期。
+func RefreshUserSessionByAccessToken(accessToken string) (*AppLoginToken, *apierror.ApiError) {
+	item, err := getSessionByAccessToken(accessToken)
+	if err != nil {
+		return nil, err
+	}
+	return &AppLoginToken{
+		SessionKey:          item.SessionKey,
+		SessionSecret:       item.SessionSecret,
+		FamilySessionKey:    item.FamilySessionKey,
+		FamilySessionSecret: item.FamilySessionSecret,
+		AccessToken:         accessToken,
+	}, nil
+}

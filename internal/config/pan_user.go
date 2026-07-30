@@ -21,6 +21,7 @@ import (
 	"github.com/tickstep/library-go/logger"
 	"path"
 	"path/filepath"
+	"time"
 )
 
 type PanUser struct {
@@ -160,4 +161,43 @@ func (pu *PanUser) GetSavePath(filePanPath string) string {
 		dir = filepath.Clean(dirStr)
 	}
 	return dir
+}
+
+// refreshSkewMs 主动刷新提前量：ssk 过期前 24h 即触发刷新，留足余量。
+const refreshSkewMs = int64(24 * 60 * 60 * 1000)
+
+// NeedsRefresh 缓存 session 的 ssk 是否即将/已过期、需要用 accessToken 主动续期。
+// 无过期记录(0) 视为有效/未知，不主动刷新（避免对老配置无谓打刷新接口）。
+func (pu *PanUser) NeedsRefresh() bool {
+	exp := pu.AppToken.SskAccessTokenExpiresIn
+	if exp == 0 {
+		return false
+	}
+	return time.Now().UnixMilli() > exp-refreshSkewMs
+}
+
+// RefreshAppSession 用缓存的 accessToken 刷新 PC session（非密码登录）。
+// 成功则更新 sessionKey/secret/family* 并重建 panClient；失败返回 false（不影响后续操作或重登回退）。
+func (pu *PanUser) RefreshAppSession() bool {
+	if pu.AppToken.AccessToken == "" {
+		return false
+	}
+	newToken, err := cloudpan.RefreshUserSessionByAccessToken(pu.AppToken.AccessToken)
+	if err != nil || newToken == nil || newToken.SessionKey == "" {
+		logger.Verboseln("RefreshAppSession 失败:", err)
+		return false
+	}
+	pu.applyRefreshedToken(newToken)
+	logger.Verboseln("RefreshAppSession 成功, sessionKey 已续期")
+	return true
+}
+
+// applyRefreshedToken 把刷新后的 session 字段写回 AppToken 并重建 panClient
+// （NewPanClient 按值拷贝 appToken，必须重建客户端才让新 sessionKey 生效）。
+func (pu *PanUser) applyRefreshedToken(newToken *cloudpan.AppLoginToken) {
+	pu.AppToken.SessionKey = newToken.SessionKey
+	pu.AppToken.SessionSecret = newToken.SessionSecret
+	pu.AppToken.FamilySessionKey = newToken.FamilySessionKey
+	pu.AppToken.FamilySessionSecret = newToken.FamilySessionSecret
+	pu.panClient = cloudpan.NewPanClient(pu.WebToken, pu.AppToken)
 }

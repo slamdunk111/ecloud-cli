@@ -76,6 +76,10 @@ func checkLoginExpiredAndRelogin() {
 		// 没有可复用的缓存用户（首次登录 / 完全登出）才走密码登录；
 		// 已有缓存用户直接复用 sessionKey/sessionSecret，不再每条命令重复密码登录（避免天翼限流）。
 		cmder.TryLogin()
+	} else if activeUser.NeedsRefresh() {
+		// 缓存 session 的 ssk 即将/已过期 → 用 accessToken 主动续期（非密码登录）；
+		// 刷新失败则回退，由后续操作遇 token-expired 时提示重新 login。
+		activeUser.RefreshAppSession()
 	}
 	cmder.SaveConfigFunc(nil)
 }
