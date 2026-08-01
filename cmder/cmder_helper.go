@@ -82,28 +82,17 @@ func DoLoginHelper(username, password string) (usernameStr, passwordStr string, 
 
 	// web cookie
 	wtoken := &cloudpan.WebLoginToken{}
-	// 优先使用 AppLogin 在 toUrl 302 重定向流程中已获取的 COOKIE_LOGIN_USER
-	// （改变前已被 logger.Verboseln 后丢弃）。这样可避免走 RefreshCookieToken
-	// 这条已被证明对 app 级 sessionKey 永远返回空的死路径（ssoLogin.action 是
-	// web 侧 SSO，不认 TELEMAC clientType）。
-	cookieLoginUser := atoken.CookieLoginUser
+	cookieLoginUser := cloudpan.RefreshCookieToken(atoken.SessionKey)
 	if cookieLoginUser != "" {
-		logger.Verboseln("get COOKIE_LOGIN_USER from AppLogin")
+		logger.Verboseln("get COOKIE_LOGIN_USER by session key")
 		wtoken.CookieLoginUser = cookieLoginUser
 	} else {
-		// AppLogin 未能带回 web cookie，回退到 RefreshCookieToken（保留为预检路径）
-		cookieLoginUser = cloudpan.RefreshCookieToken(atoken.SessionKey)
-		if cookieLoginUser != "" {
-			logger.Verboseln("get COOKIE_LOGIN_USER by session key")
-			wtoken.CookieLoginUser = cookieLoginUser
-		} else {
-			// AppLogin成功但无法获取WebToken，尝试直接使用AppToken
-			webToken = *wtoken
-			appToken = *atoken
-			usernameStr = username
-			passwordStr = password
-			return
-		}
+		// AppLogin成功但无法获取WebToken，尝试直接使用AppToken
+		webToken = *wtoken
+		appToken = *atoken
+		usernameStr = username
+		passwordStr = password
+		return
 	}
 
 	webToken = *wtoken
