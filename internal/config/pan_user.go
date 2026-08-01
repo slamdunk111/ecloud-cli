@@ -49,14 +49,11 @@ type PanUser struct {
 
 type PanUserList []*PanUser
 
-func SetupUserByCookie(panUser *PanUser, webToken *cloudpan.WebLoginToken, appToken *cloudpan.AppLoginToken) (user *PanUser, err *apierror.ApiError) {
+func SetupUserByCookie(webToken *cloudpan.WebLoginToken, appToken *cloudpan.AppLoginToken) (user *PanUser, err *apierror.ApiError) {
 	tryRefreshWebToken := true
 
 doLoginAct:
 	panClient := cloudpan.NewPanClient(*webToken, *appToken)
-	if panUser == nil {
-		panUser = &PanUser{}
-	}
 	u := &PanUser{
 		WebToken:                *webToken,
 		AppToken:                *appToken,
@@ -72,36 +69,10 @@ doLoginAct:
 	if err != nil {
 		if err.Code == apierror.ApiCodeTokenExpiredCode && appToken.SessionKey != "" && tryRefreshWebToken {
 			tryRefreshWebToken = false
-
-			// 策略 1: RefreshCookieToken（保留，见§3.2）
-			// ⚠️ 运行时代价：每次 SetupUserByCookie cookie 过期都会发起一次
-			// 真实 HTTP 请求（ssoLogin.action），但该接口已证明必然返回空
-			// （§2.2 死路径）。这是一个有意识的"沉默失败"——保留的动机是
-			// 未来服务器行为变更时无需重写请求逻辑（回应 R5 P2-3）。
 			webCookie := cloudpan.RefreshCookieToken(appToken.SessionKey)
 			if webCookie != "" {
 				webToken.CookieLoginUser = webCookie
 				goto doLoginAct
-			}
-
-			// 策略 2: 用存储的凭证通过 AppLogin 完整重登
-			// AppLogin 在第 3 步通过 toUrl 302 重定向获取 COOKIE_LOGIN_USER
-			// （改动 1 已将该 cookie 写入 AppLoginToken.CookieLoginUser 返回），
-			// 无需再调 cloudpan.Login()，避免双重登录请求。
-			if panUser.LoginUserName != "" {
-				decryptedUser := DecryptString(panUser.LoginUserName)
-				decryptedPass := DecryptString(panUser.LoginUserPassword)
-				if decryptedUser != "" && decryptedPass != "" {
-					newAppToken, appErr := cloudpan.AppLogin(decryptedUser, decryptedPass)
-					if appErr == nil && newAppToken.CookieLoginUser != "" {
-						// 用 AppLogin 返回的 CookieLoginUser 构造新 webToken
-						webToken = &cloudpan.WebLoginToken{CookieLoginUser: newAppToken.CookieLoginUser}
-						appToken = newAppToken
-						panUser.WebToken = cloudpan.WebLoginToken{CookieLoginUser: newAppToken.CookieLoginUser}
-						panUser.AppToken = *newAppToken
-						goto doLoginAct  // 重登成功，用新 token 重试
-					}
-				}
 			}
 		}
 		// 无法获取用户信息，但AppToken有效，返回基本用户对象

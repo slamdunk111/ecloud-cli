@@ -56,7 +56,7 @@ func CmdLogin() cli.Command {
 				cli.ShowCommandHelp(c, c.Command.Name)
 				return nil
 			}
-			cloudUser, _ := config.SetupUserByCookie(nil, &webToken, &appToken)
+			cloudUser, _ := config.SetupUserByCookie(&webToken, &appToken)
 			// save username / password
 			cloudUser.LoginUserName = config.EncryptString(username)
 			cloudUser.LoginUserPassword = config.EncryptString(passowrd)
