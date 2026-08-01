@@ -52,6 +52,11 @@ type (
 		// token 过期时间点，时间戳ms
 		SskAccessTokenExpiresIn int64 `json:"sskAccessTokenExpiresIn"`
 		RsaPublicKey string `json:"rsaPublicKey"`
+		// CookieLoginUser 是 AppLogin() 在登录流程中通过 toUrl 302 重定向
+		// 获取的 COOKIE_LOGIN_USER web cookie。语义上属于 web 端凭据，
+		// 但放在 AppLoginToken 中可避免修改 DoLoginHelper 函数签名
+		// （AppLogin 只返回 AppLoginToken，不返回 WebLoginToken）。
+		CookieLoginUser string `json:"cookieLoginUser"`
 	}
 
 	appSessionResp struct {
@@ -175,7 +180,8 @@ func AppLogin(username, password string) (result *AppLoginToken, error *apierror
 	for _, cookie := range cks {
 		if cookie.Name == "COOKIE_LOGIN_USER" {
 			logger.Verboseln("获取到COOKIE_LOGIN_USER: ", cookie.Value)
-			// 这里不返回，继续后续流程
+			// 写入返回值，供调用方构造 WebLoginToken 时复用
+			result.CookieLoginUser = cookie.Value
 			break
 		}
 	}
