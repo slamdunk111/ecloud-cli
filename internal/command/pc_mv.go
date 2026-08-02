@@ -1,13 +1,68 @@
-// Plan C Rev 3 / GREEN scaffolding — pc-mv 骨架
-// 真实 GREEN 实现在 Commit C 替换（含前置 + 移后验证 + 失败回滚）。
-// 这里只保留 CmdPcMv + --yes flag + 门禁调用，确保 RED 测试可编译并断言门禁语义。
+// Plan C Rev 3 / Commit C — pc-mv 完整实现
+// 含 --yes 强制门禁、前置 ParentId 记录、移后验证、失败回滚。
 package command
 
 import (
 	"fmt"
 
+	"github.com/tickstep/cloudpan189-api/cloudpan"
 	"github.com/urfave/cli"
 )
+
+// executeMove 业务核心：
+//  1. 前置取 src 名字 + 父目录 ID
+//  2. 调 pc.AppMoveFile([src], dest)
+//  3. 移后调 pc.AppGetAllFileList(dest) 断言 src 出现在 dest
+//  4. 任意失败：尝试回滚（再调 AppMoveFile 回原父目录），并返回带上下文的 error
+//
+// 拆出来便于测试；测试覆盖：
+//   - 移后 listFiles 失败 → 回滚
+//   - 移后 listFiles 找不到 src → 回滚
+//   - 完整 happy path（需要真实 httptest mock；不在本批）
+func executeMove(pc *cloudpan.PanClient, src, dest string) error {
+	srcInfo, aerr := pc.AppGetBasicFileInfo(&cloudpan.AppGetFileInfoParam{
+		FamilyId: 0, FileId: src,
+	})
+	if aerr != nil {
+		return fmt.Errorf("pc-mv 源 %s 不存在: %w", src, aerr)
+	}
+	originalParent := srcInfo.ParentId
+	if originalParent == "" {
+		return fmt.Errorf("pc-mv 源 %s 无 ParentId（API 返回异常，放弃以防丢数据）", src)
+	}
+
+	if _, aerr := pc.AppMoveFile([]string{src}, dest); aerr != nil {
+		return fmt.Errorf("pc-mv 移动失败: %w", aerr)
+	}
+
+	destList, aerr := pc.AppGetAllFileList(&cloudpan.AppFileListParam{
+		FamilyId: 0, FileId: dest,
+	})
+	if aerr != nil {
+		// 试图回滚；回滚失败也 wrap 进 error，由 caller 决定如何处理
+		if _, rerr := pc.AppMoveFile([]string{src}, originalParent); rerr != nil {
+			return fmt.Errorf("pc-mv 验证目标目录失败: %w（回滚也失败: %v）", aerr, rerr)
+		}
+		return fmt.Errorf("pc-mv 验证目标目录失败: %w（已尝试回滚到 %s）", aerr, originalParent)
+	}
+	found := false
+	for _, f := range destList.FileList {
+		if f.FileId == src {
+			found = true
+			break
+		}
+	}
+	if !found {
+		if _, rerr := pc.AppMoveFile([]string{src}, originalParent); rerr != nil {
+			return fmt.Errorf("pc-mv 移动后 %s 未出现在目标 %s（回滚也失败: %v）",
+				src, dest, rerr)
+		}
+		return fmt.Errorf("pc-mv 移动后 %s 未出现在目标 %s（已尝试回滚到 %s）",
+			src, dest, originalParent)
+	}
+	fmt.Printf("OK: %s (%s) -> %s\n", src, srcInfo.FileName, dest)
+	return nil
+}
 
 func CmdPcMv() cli.Command {
 	return cli.Command{
@@ -25,13 +80,16 @@ func CmdPcMv() cli.Command {
 			}
 			src := c.Args().Get(0)
 			dest := c.Args().Get(1)
-			// 写操作前：--yes 门禁
+
 			if err := confirmYes(c, fmt.Sprintf("移动 %s 到 %s", src, dest)); err != nil {
 				return err
 			}
-			// GREEN scaffolding 不实现移动本身；只剩门禁测试通过
-			fmt.Printf("OK: would move %s -> %s\n", src, dest)
-			return nil
+
+			pc, err := loginPC(c)
+			if err != nil {
+				return err
+			}
+			return executeMove(pc, src, dest)
 		},
 	}
 }
