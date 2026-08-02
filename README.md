@@ -15,6 +15,45 @@
 
 **测试验证：** 登录功能正常，文件列表显示正常。
 
+## PC 模式（Plan C Rev 3，2026-08-02 落地）
+
+由于 web 端登录 API（`COOKIE_LOGIN_USER` cookie）路径已死，普通 `login` 命令走 web 协议会进入 stub 模式（`UID=1, AppUser`，导致 `who` / `quota` / `rm` 等命令失灵）。**本仓库新增 4 个 PC 端专用子命令**，完全绕过 `SetupUserByCookie`，每条命令自己调 `cloudpan.AppLogin` 拿 sessionKey 调 PC 端协议：
+
+| 命令 | 用法 | 行为 |
+|---|---|---|
+| `pc-ls <path>` | `/` 列根，`/<sub>` 列子 | 临时登录，TSV 格式输出，不写 `~/.cloud189/` |
+| `pc-mv <src> <dest> --yes` | 移动文件/文件夹 | 移后 `listFiles(dest)` 双重断言 + 失败回滚 |
+| `pc-rm <file_id> --yes` | 删除 | 删后 `listFiles(parent)` 断言 + 警告"不可逆" |
+| `pc-mkdir <parent> <name>` | 创建子目录 | 仅 E2E 用 |
+
+**凭证源**（优先级由高到低）：`-u/-p` flag → `CLOUD189_USERNAME`/`CLOUD189_PASSWORD` 环境变量 → `--password-file <path>` 文件。**推荐用 env**，避免密码进 shell 历史与 `ps`。
+
+**关键示例**：
+```bash
+export CLOUD189_USERNAME="18058169312"
+export CLOUD189_PASSWORD='xql2025@HW'
+
+# 列根目录
+./cloudpan189-go pc-ls /
+# 0   同步盘   /
+# -12 我的图片 /
+# -14 我的音乐 /
+# ...
+
+# 移动（带 --yes 强制门禁；非 TTY + 无 --yes → 立即 error 不阻塞）
+./cloudpan189-go pc-mv -u "$CLOUD189_USERNAME" -p "$CLOUD189_PASSWORD" \
+    <src_id> <dest_id> --yes
+
+# 删除（删除后文件进回收站 24h）
+./cloudpan189-go pc-rm -u "$CLOUD189_USERNAME" -p "$CLOUD189_PASSWORD" \
+    <file_id> --yes
+```
+
+**不写 `~/.cloud189/`**：每次命令重新 AppLogin，不复用磁盘 token。验证：`ls ~/.cloud189/` → "目录不存在"。
+
+**完整验证报告**：[docs/pc-cli-verification-2026-08-03.md](docs/pc-cli-verification-2026-08-03.md)
+（含离线 28 个 PASS + 真实账号 5 步 E2E + 7 个 commit 链）
+
 # 特色
 1. 多平台支持, 支持 Windows, macOS, linux, android, iOS等
 2. 天翼云盘多用户支持
