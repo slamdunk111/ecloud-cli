@@ -63,71 +63,27 @@ cloudpan189-go help
 cloudpan189-go help login
 ```
 
-## 登录天翼云盘帐号
+## PC 模式登录（唯一登录入口）
 
 ### 登录
 
-```
-cloudpan189-go login
-```
+```cloudpan189-go pc-login```
 
 ### 例子
 ```
-按照引导步骤登录
-cloudpan189-go login
-请输入用户名(手机号/邮箱/别名), 回车键提交 > 1234567
-
 命令行指定用户名和密码登录
-cloudpan189-go login -username=tickstep -password=123xxx
+cloudpan189-go pc-login -u=138xxxx -p=xxx
+
+使用密码文件登录（避免密码进 shell history）
+cloudpan189-go pc-login -u=138xxxx --password-file=/path/to/pass
+
+使用环境变量登录（推荐）
+export CLOUD189_USERNAME=138xxxx
+export CLOUD189_PASSWORD=xxx
+cloudpan189-go pc-login
 ```
 
-
-## 列出帐号列表
-
-```
-cloudpan189-go loglist
-```
-
-列出所有已登录的帐号
-
-## 获取当前帐号
-
-```
-cloudpan189-go who
-```
-
-## 切换天翼云盘帐号
-
-切换已登录的帐号
-```
-cloudpan189-go su <uid>
-```
-```
-cloudpan189-go su
-
-请输入要切换帐号的 # 值 >
-```
-
-## 退出天翼云盘帐号
-
-退出当前登录的帐号
-```
-cloudpan189-go logout
-```
-
-程序会进一步确认退出帐号, 防止误操作.
-
-## 切换云工作模式
-程序默认工作在个人云盘下，如需切换到家庭云，可以使用本命令进行切换。
-切换已登录的天翼帐号的家庭云和个人云。0为个人云
-```
-cloudpan189-go family <familyId>
-```
-```
-cloudpan189-go family
-
-输入要切换的家庭云 # 值 >
-```
+**说明**：`pc-login` 是唯一登录入口。使用 `cloudpan.AppLogin` 临时登录，不持久化到 `~/.cloud189/`，每次命令独立认证。已移除旧命令 `login` / `logout` / `loglist` / `su` / `who` / `family`。
 
 ## 签到
 

@@ -8,19 +8,21 @@
 原版 `cloudpan189-go` 因天翼云盘登录API格式变更，正则表达式无法匹配新页面，导致登录时出现 `panic: runtime error: index out of range` 错误。
 
 **本次修复内容：**
-1. 更新 `login.go` 和 `app_login.go` 正则表达式，适配新登录页面格式
+1. 修复 `app_login.go` 正则表达式，适配新登录页面格式
 2. 添加安全检查，防止正则匹配失败时程序崩溃
 3. 支持AppToken模式，绕过SessionKey IP绑定限制
 4. 添加 `local-libs/cloudpan189-api` 本地修复库
+5. 新增 `pc-login` 命令作为标准 PC 端登录入口（不持久化，替代已删除的 `login` 命令）
 
 **测试验证：** 登录功能正常，文件列表显示正常。
 
 ## PC 模式（Plan C Rev 3，2026-08-02 落地）
 
-由于 web 端登录 API（`COOKIE_LOGIN_USER` cookie）路径已死，普通 `login` 命令走 web 协议会进入 stub 模式（`UID=1, AppUser`，导致 `who` / `quota` / `rm` 等命令失灵）。**本仓库新增 4 个 PC 端专用子命令**，完全绕过 `SetupUserByCookie`，每条命令自己调 `cloudpan.AppLogin` 拿 sessionKey 调 PC 端协议：
+由于 web 端登录 API（`COOKIE_LOGIN_USER` cookie）路径已死，普通 `login` 命令走 web 协议会进入 stub 模式（`UID=1, AppUser`，导致 `who` / `quota` / `rm` 等命令失灵）。**旧登录命令（`login`/`logout`/`loglist`/`su`/`who`/`family`）已彻底移除**。**本仓库新增 5 个 PC 端专用子命令**，完全绕过 `SetupUserByCookie`，每条命令自己调 `cloudpan.AppLogin` 拿 sessionKey 调 PC 端协议：
 
 | 命令 | 用法 | 行为 |
 |---|---|---|
+| `pc-login` | `-u <user> -p <pass>` 或 `--password-file` | AppLogin 临时登录，验证连接，不写 `~/.cloud189/` |
 | `pc-ls <path>` | `/` 列根，`/<sub>` 列子 | 临时登录，TSV 格式输出，不写 `~/.cloud189/` |
 | `pc-mv <src> <dest> --yes` | 移动文件/文件夹 | 移后 `listFiles(dest)` 双重断言 + 失败回滚 |
 | `pc-rm <file_id> --yes` | 删除 | 删后 `listFiles(parent)` 断言 + 警告"不可逆" |

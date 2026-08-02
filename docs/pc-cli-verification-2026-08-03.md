@@ -177,26 +177,30 @@ ls: cannot access '...': No such file or directory
 
 ## 4. 不改的文件 & 改动文件
 
-**未修改 5 处**（保留 PC 模式的"小爆炸半径"承诺）：
+**未修改 4 处**（保留 PC 模式的"小爆炸半径"承诺）：
 - `internal/config/`（`PanConfig` / `SetupUserByCookie` / `ActiveUser` / `SetActiveUser`）
-- `internal/command/login.go`
-- `cmder/`
+- `cmder/cmder_helper.go`（保留 ReloadConfigFunc / SaveConfigFunc / SetApp / App）
 - `local-libs/cloudpan189-api/`（一行不动）
-- `main.go` 现有 import 与所有老命令
+- 所有非登录老命令文件（ls/cd/mv/rm/cp/download/upload 等）
 
-**新增文件 9 个**：
+**删除文件 3 个**：
+- `internal/command/login.go`（CmdLogin / CmdLogout / RunLogin）
+- `internal/command/user_info.go`（CmdLoglist / CmdSu / CmdWho / CmdGetUserInfo）
+- `internal/command/family_list.go`（CmdFamily / RunSwitchFamilyList）
+
+**修改文件 2 个**：
+- `main.go`（删除 checkLoginExpiredAndRelogin + 6 旧命令 + TryLogin 调用 → + CmdPcLogin 注册）
+- `cmder/cmder_helper.go`（删除 DoLoginHelper / TryLogin / ShouldRelogin 及未使用导入）
+- `internal/command/pc_login.go`（新增 CmdPcLogin 函数）
+
+**新增文件（已有，不变）**：
 - `internal/command/pc_login.go`（loginPC / resolveCreds / confirmYes）
 - `internal/command/pc_ls.go`（CmdPcLs + dirMarker + resolveLsTarget + renderLsList）
 - `internal/command/pc_mv.go`（CmdPcMv + executeMove + 失败 rollback）
 - `internal/command/pc_rm.go`（CmdPcRm + executeRemove + 删后 listFiles 断言）
 - `internal/command/pc_mkdir.go`（CmdPcMkdir + executeMkdir，仅 E2E 用）
-- `internal/command/pc_login_test.go`
-- `internal/command/pc_ls_test.go`
-- `internal/command/pc_mv_test.go`
-- `internal/command/pc_rm_test.go`
+- `internal/command/pc_login_test.go` / `pc_ls_test.go` / `pc_mv_test.go` / `pc_rm_test.go`
 - `docs/e2e-pc-cli-2026-08-02.md` + `docs/e2e-pc-cli-2026-08-02.py`
-
-**修改文件 1 个**：`main.go`（+5 行注册 4 个命令）
 
 ---
 
