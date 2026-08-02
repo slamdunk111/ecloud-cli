@@ -437,6 +437,9 @@ func main() {
 		// PC 模式专用：删除（不可逆，--yes 强制门禁）
 		command.CmdPcRm(),
 
+		// PC 模式专用：创建子目录（仅 E2E 用）
+		command.CmdPcMkdir(),
+
 		// 手动秒传
 		command.CmdRapidUpload(),
 
