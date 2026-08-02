@@ -1,8 +1,14 @@
-// pc_ls_test.go —— Plan C Rev 3 / Commit A RED
-// 注：dirMarker 已在 pc_ls.go 内（GREEN scaffolding 提供）。
+// pc_ls_test.go —— Plan C Rev 3 / Commit B
 package command
 
-import "testing"
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/tickstep/cloudpan189-api/cloudpan"
+	_ "github.com/urfave/cli"
+)
 
 func TestDirMarker_Ls_FolderTrue(t *testing.T) {
 	if got := dirMarker(true); got != "/" {
@@ -16,16 +22,70 @@ func TestDirMarker_Ls_FolderFalse(t *testing.T) {
 	}
 }
 
-func TestPcLs_HappyPath_RootDash11(t *testing.T) {
-	// RED：本测试断言 pc-ls 在路径 "/" 短路到 "-11"。
-	// 我们通过 CloudApi 列目录无法在 RED 阶段不联网验证，
-	// 故这里只验证 CmdPcLs 已注册、path=="/" 行为可被 Trigger。
+// 根路径短路："/" 直接走 "-11"，不调 AppFileInfoByPath
+func TestResolveLsTarget_RootPath_ReturnsDash11(t *testing.T) {
+	// pc=nil 在 root 分支不会被触碰
+	id, err := resolveLsTarget(nil, "/")
+	if err != nil {
+		t.Fatalf("resolveLsTarget(/): %v", err)
+	}
+	if id != "-11" {
+		t.Errorf("id = %q, want -11", id)
+	}
+}
+
+func TestResolveLsTarget_EmptyPath_ReturnsDash11(t *testing.T) {
+	id, err := resolveLsTarget(nil, "")
+	if err != nil {
+		t.Fatalf("resolveLsTarget(empty): %v", err)
+	}
+	if id != "-11" {
+		t.Errorf("id = %q, want -11", id)
+	}
+}
+
+// 渲染：固定输入 → 固定 TSV 输出
+func TestRenderLsList_MixedFolderAndFile(t *testing.T) {
+	list := cloudpan.AppFileList{
+		&cloudpan.AppFileEntity{FileId: "F1", FileName: "afolder", IsFolder: true},
+		&cloudpan.AppFileEntity{FileId: "F2", FileName: "afile.txt", IsFolder: false},
+	}
+	lines := renderLsList(list)
+	if len(lines) != 2 {
+		t.Fatalf("len(lines) = %d, want 2", len(lines))
+	}
+	want0 := "F1\tafolder\t/"
+	if lines[0] != want0 {
+		t.Errorf("line[0] = %q, want %q", lines[0], want0)
+	}
+	want1 := "F2\tafile.txt\t"
+	if lines[1] != want1 {
+		t.Errorf("line[1] = %q, want %q", lines[1], want1)
+	}
+	if !strings.Contains(lines[0], "\t") {
+		t.Errorf("line 缺 TSV 分隔符")
+	}
+}
+
+func TestRenderLsList_Empty(t *testing.T) {
+	if got := renderLsList(cloudpan.AppFileList{}); len(got) != 0 {
+		t.Errorf("render empty = %v, want []", got)
+	}
+}
+
+// pc-ls 命令注册 sanity（不触 Action）
+func TestCmdPcLs_Registration(t *testing.T) {
 	cmd := CmdPcLs()
 	if cmd.Name != "pc-ls" {
-		t.Errorf("CmdPcLs().Name = %q, want pc-ls", cmd.Name)
+		t.Errorf("Name = %q, want pc-ls", cmd.Name)
 	}
-	if len(cmd.Flags) == 0 {
-		t.Errorf("CmdPcLs().Flags empty, want at least username/password")
+	var blob string
+	for _, f := range cmd.Flags {
+		blob += fmt.Sprintf("%+v", f) + "\n"
 	}
-	// 真实路径解析的端到端留给 Commit B 的 httptest mock。
+	for _, want := range []string{"--username", "--password", "--password-file"} {
+		if !strings.Contains(blob, want) {
+			t.Errorf("missing flag %q (blob=%s)", want, blob)
+		}
+	}
 }
