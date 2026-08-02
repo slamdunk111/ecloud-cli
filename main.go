@@ -428,6 +428,12 @@ func main() {
 		// 上传文件/目录 upload
 		command.CmdUpload(),
 
+		// PC 模式专用：列目录（AppLogin 临时登录，不持久化）
+		command.CmdPcLs(),
+
+		// PC 模式专用：移动（--yes 强制门禁 + 移后验证 + 失败回滚）
+		command.CmdPcMv(),
+
 		// 手动秒传
 		command.CmdRapidUpload(),
 
