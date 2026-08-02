@@ -89,3 +89,44 @@ func isTerminal(f *os.File) bool {
 	}
 	return (fi.Mode() & os.ModeCharDevice) != 0
 }
+
+// CmdPcLogin PC 模式专用登录命令：AppLogin 临时登录，不持久化到 ~/.cloud189/
+func CmdPcLogin() cli.Command {
+	return cli.Command{
+		Name:  "pc-login",
+		Usage: "PC 模式登录（AppLogin 临时登录，不持久化）",
+		Description: `登录天翼云盘 PC 模式，使用 AppLogin 临时登录，不持久化到 ~/.cloud189/
+
+示例:
+  cloudpan189-go pc-login -u=138xxxx -p=xxx
+  cloudpan189-go pc-login -u=138xxxx --password-file=/path/to/pass`,
+		Category: "天翼云盘账号",
+		Action: func(c *cli.Context) error {
+			client, err := loginPC(c)
+			if err != nil {
+				return err
+			}
+			userInfo, apiErr := client.GetUserInfo()
+			if apiErr != nil {
+				return fmt.Errorf("PC 模式登录失败: 无法获取用户信息: %w", apiErr)
+			}
+			fmt.Printf("PC 模式登录成功！\n")
+			fmt.Printf("  昵称: %s\n", userInfo.Nickname)
+			return nil
+		},
+		Flags: []cli.Flag{
+			cli.StringFlag{
+				Name:  "username, u",
+				Usage: "天翼云盘账号",
+			},
+			cli.StringFlag{
+				Name:  "password, p",
+				Usage: "天翼云盘密码",
+			},
+			cli.StringFlag{
+				Name:  "password-file",
+				Usage: "密码文件路径（每行一个密码，取第一行）",
+			},
+		},
+	}
+}

@@ -69,26 +69,8 @@ func init() {
 	}
 }
 
-func checkLoginExpiredAndRelogin() {
-	cmder.ReloadConfigFunc(nil)
-	activeUser := config.Config.ActiveUser()
-	if cmder.ShouldRelogin(activeUser) {
-		// 没有可复用的缓存用户（首次登录 / 完全登出）才走密码登录；
-		// 已有缓存用户直接复用 sessionKey/sessionSecret，不再每条命令重复密码登录（避免天翼限流）。
-		cmder.TryLogin()
-	} else if activeUser.NeedsRefresh() {
-		// 缓存 session 的 ssk 即将/已过期 → 用 accessToken 主动续期（非密码登录）；
-		// 刷新失败则回退，由后续操作遇 token-expired 时提示重新 login。
-		activeUser.RefreshAppSession()
-	}
-	cmder.SaveConfigFunc(nil)
-}
-
 func main() {
 	defer config.Config.Close()
-
-	// check & relogin
-	checkLoginExpiredAndRelogin()
 
 	app := cli.NewApp()
 	cmder.SetApp(app)
@@ -321,7 +303,8 @@ func main() {
 			)
 
 			if activeUser == nil {
-				activeUser = cmder.TryLogin()
+				// pc-login 是唯一登录入口；交互模式下无缓存用户时直接提示
+				prompt = app.Name + " > "
 			}
 
 			if activeUser != nil && activeUser.Nickname != "" {
@@ -368,24 +351,6 @@ func main() {
 
 	// 命令配置和对应的处理func
 	app.Commands = []cli.Command{
-		// 登录账号 login
-		command.CmdLogin(),
-
-		// 退出登录帐号 logout
-		command.CmdLogout(),
-
-		// 列出帐号列表 loglist
-		command.CmdLoglist(),
-
-		// 切换天翼帐号 su
-		command.CmdSu(),
-
-		// 获取当前帐号 who
-		command.CmdWho(),
-
-		// 切换家庭云 family
-		command.CmdFamily(),
-
 		// 获取当前帐号空间配额 quota
 		command.CmdQuota(),
 
@@ -427,6 +392,9 @@ func main() {
 
 		// 上传文件/目录 upload
 		command.CmdUpload(),
+
+		// PC 模式专用：登录（AppLogin 临时登录，不持久化）
+		command.CmdPcLogin(),
 
 		// PC 模式专用：列目录（AppLogin 临时登录，不持久化）
 		command.CmdPcLs(),
