@@ -434,6 +434,9 @@ func main() {
 		// PC 模式专用：移动（--yes 强制门禁 + 移后验证 + 失败回滚）
 		command.CmdPcMv(),
 
+		// PC 模式专用：删除（不可逆，--yes 强制门禁）
+		command.CmdPcRm(),
+
 		// 手动秒传
 		command.CmdRapidUpload(),
 
