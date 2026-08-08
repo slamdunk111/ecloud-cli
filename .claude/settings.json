@@ -1,0 +1,717 @@
+{
+  "env": {
+    "ANTHROPIC_AUTH_TOKEN": "sk-cp-uaHpXgUNZ2F5FsKqpTxazGD89yDfYFf_83V21m1Rfw8Mp5uWXZOy7BY_9xv94BaxeMc7BKCCFd7flEj0rl_K7CuZw4YYPDhmb2Q7nYJlXR2N16XIuUcErF4",
+    "ANTHROPIC_BASE_URL": "https://api.minimaxi.com/anthropic",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "minimax-m2.7",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "minimax-m3",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "minimax-m3",
+    "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS": "1",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+    "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+    "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "500000",
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "0.80",
+    "API_TIMEOUT_MS": "300000"
+  },
+  "theme": "dark",
+  "skipDangerousModePermissionPrompt": true,
+  "permissions": {
+    "defaultMode": "bypassPermissions"
+  },
+  "hooks": {
+    "PostCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.context.context_preserve"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "*"
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.ssh.ssh_failure_recall"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "Bash"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.monitor.tool_call_logger"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "*"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.monitor.state_sync"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "*"
+      },
+      {
+        "matcher": "ExitPlanMode",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.external_skill_runner --kind module --module plan_identifier.plan_archive",
+            "timeout": 5
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current:/home/nawenyu/project/plan-identifier/src",
+          "HINDSIGHT_HOST": "gmk"
+        }
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.memory.memory_nas_autostore"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_URL": "http://100.89.95.103:8888",
+          "HINDSIGHT_BANK": "shared",
+          "MEMORY_SCOPE": "gmk",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "*"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.context.pre_compact_export"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "*"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.context.auto_compact_trigger"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "*"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.context.compact_sessions"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "*"
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Advisor",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 /home/nawenyu/.claude/hooks/advisor_blocker.py"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.quality.pre_commit_quality_gate"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "Bash"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.search.nas_search_enforcer"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "NAS_PATH_PREFIXES": "['/mnt/nas', '/data_s001']",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "Bash|Glob|Grep"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.guard.filesystem_search_guard"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "Glob|Grep"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.guard.block_sh_creation"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "Write|Edit|MultiEdit"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.guard.large_tool_input_guard"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "FROZEN_DENY_PROTOCOL": "stderr_exit_2",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "Write|Edit|MultiEdit|Bash"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.guard.block_4_5v_mcp"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "mcp__4_5v_mcp__analyze_image"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.memory.hindsight_api_enforcer"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_URL": "http://100.89.95.103:8888",
+          "HINDSIGHT_BANK": "shared",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "Bash|Edit|Write|MultiEdit"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.quality.git_main_only_enforcer"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "Bash"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.ssh.ssh_username_validator"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "Bash"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.ssh.ssh_batch_enforcer"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "Bash"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.ssh.ssh_interactive_blocker"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "Bash"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.ssh.ssh_timeout_enforcer"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "Bash"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.guard.find_blocker"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "Bash"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.quality.headroom_service_guard"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "Bash"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.quality.tdd_gate"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "Bash"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.quality.conventional_commits_hook"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "Bash"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.misc.notebooklm_enforcer"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "Bash"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.guard.dangerous_command_blocker"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "Bash"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.ssh.cross_host_dispatch"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "Bash"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.guard.secret_protection"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "Bash"
+      },
+      {
+        "matcher": "ExitPlanMode",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.external_skill_runner --kind module --module plan_identifier.session_marker_inject",
+            "timeout": 5
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current:/home/nawenyu/project/plan-identifier/src",
+          "HINDSIGHT_HOST": "gmk"
+        }
+      },
+      {
+        "matcher": "ExitPlanMode",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.external_skill_runner --kind script --script plan_quality_gate.py",
+            "timeout": 10
+          }
+        ],
+        "env": {
+          "HINDSIGHT_FAILURE_POLICY": "deny",
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        }
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.context.daily_user_instruction_reflect"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "*"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.context.session_archiver"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "*"
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.memory.memory_nas_autorecall"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_URL": "http://100.89.95.103:8888",
+          "HINDSIGHT_BANK": "shared",
+          "MEMORY_SCOPE": "gmk",
+          "MM_CACHE_DIR": "/mnt/nas/.claude-mm-cache",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "startup|clear|compact"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.memory.spill_replay"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "SPILL_DIR": "/home/nawenyu/.claude/state/hindsight_spill",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "startup|clear|compact"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.inject.inject_4_5v_ban"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "startup|clear|compact"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.inject.fs_usage_reminder"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "startup|clear|compact"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.inject.layer0_inject"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "startup|clear|compact"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.inject.notebooklm_session_inject"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "startup|clear|compact"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.inject.post_mcp_register_check"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "startup|clear|compact"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.context.context_restore"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "startup|clear|compact"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.monitor.tailnet_check"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "startup|clear|compact"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.misc.verify_hooks_consistency"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "startup"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.misc.shared_env"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "startup|clear|compact"
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.memory.memory_nas_autostore"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_URL": "http://100.89.95.103:8888",
+          "HINDSIGHT_BANK": "shared",
+          "MEMORY_SCOPE": "gmk",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "*"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.memory.user_instruction_logger"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_URL": "http://100.89.95.103:8888",
+          "HINDSIGHT_BANK": "shared",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "*"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.monitor.stop_notifier"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        },
+        "matcher": "*"
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.monitor.claude_mem_preflight"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_HOST": "gmk"
+        }
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.memory.hindsight_contextual_recall"
+          }
+        ],
+        "env": {
+          "PYTHONPATH": "/home/nawenyu/.claude/hooks/current",
+          "HINDSIGHT_URL": "http://100.89.95.103:8888",
+          "HINDSIGHT_BANK": "shared",
+          "HINDSIGHT_HOST": "gmk"
+        }
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 -m hindsight_hooks.context.auto_compact_trigger",
+            "env": {
+              "PYTHONPATH": "/home/nawenyu/.claude/hooks/current"
+            }
+          }
+        ],
+        "matcher": "*"
+      }
+    ]
+  }
+}
