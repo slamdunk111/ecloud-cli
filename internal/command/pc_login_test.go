@@ -6,13 +6,18 @@ package command
 import (
 	"flag"
 	"io/ioutil"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/tickstep/cloudpan189-api/cloudpan"
 	"github.com/urfave/cli"
+	"github.com/tickstep/cloudpan189-go/internal/auth"
 )
 
 // ===================== credential resolveCreds =====================
@@ -212,3 +217,177 @@ func ctxOfArgs(strFlags map[string]string, boolFlags map[string]bool, args []str
 
 // 避免类型未使用
 var _ = []string{}
+
+// ===================== PC token 缓存集成测试 =====================
+
+func TestLoginPC_CacheHit(t *testing.T) {
+	// 缓存命中 → loginPC 直接从缓存返回，不调用任何 API
+	cachePath := setupTestCache(t, &auth.PCTokenCache{
+		Version: 1,
+		Users: map[string]*auth.PCUserToken{
+			"13812345678": {
+				AppToken: cloudpan.AppLoginToken{
+					SessionKey:           "cached_session_key",
+					SessionSecret:        "cached_secret",
+					AccessToken:          "cached_access_token",
+					SskAccessToken:       "cached_ssk",
+					SskAccessTokenExpiresIn: time.Now().Add(30 * 24 * time.Hour).UnixMilli(),
+				},
+				Nickname: "CachedUser",
+			},
+		},
+		ActiveUser: "13812345678",
+	})
+
+	// API_URL 设为不可达 → 若 loginPC 调用 API 则失败
+	oldURL := cloudpan.API_URL
+	cloudpan.API_URL = "http://127.0.0.1:1"
+	defer func() { cloudpan.API_URL = oldURL }()
+
+	pc, err := loginPC(ctxOf(map[string]string{"username": "13812345678"}))
+	if err != nil {
+		t.Fatalf("缓存命中应直接返回，got error: %v", err)
+	}
+	if pc == nil {
+		t.Fatal("缓存命中应返回 PanClient，got nil")
+	}
+	_ = cachePath
+}
+
+func TestLoginPC_CacheMiss_RefreshSuccess(t *testing.T) {
+	// 缓存过期但 refresh 成功 → loginPC 用 refresh 结果，不调用 AppLogin
+	cachePath := setupTestCache(t, &auth.PCTokenCache{
+		Version: 1,
+		Users: map[string]*auth.PCUserToken{
+			"13812345678": {
+				AppToken: cloudpan.AppLoginToken{
+					SessionKey:           "old_session_key",
+					SessionSecret:        "old_secret",
+					AccessToken:          "valid_access_token",
+					SskAccessToken:       "cached_ssk",
+					SskAccessTokenExpiresIn: time.Now().Add(-1 * time.Hour).UnixMilli(), // 已过期
+				},
+				Nickname: "RefreshUser",
+			},
+		},
+		ActiveUser: "",
+	})
+
+	// httptest server: getSessionForPC.action 返回新 session
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "getSessionForPC") {
+			w.Header().Set("Content-Type", "application/xml")
+			fmt.Fprint(w, `<userSession>`+
+				`<sessionKey>new_session_key</sessionKey>`+
+				`<sessionSecret>new_secret</sessionSecret>`+
+				`<familySessionKey>new_family_key</familySessionKey>`+
+				`<familySessionSecret>new_family_secret</familySessionSecret>`+
+				`<keepAlive>0</keepAlive>`+
+				`</userSession>`)
+			return
+		}
+		http.Error(w, "unexpected endpoint", http.StatusNotFound)
+	}))
+	defer srv.Close()
+
+	oldURL := cloudpan.API_URL
+	cloudpan.API_URL = srv.URL
+	defer func() { cloudpan.API_URL = oldURL }()
+
+	pc, err := loginPC(ctxOf(map[string]string{"username": "13812345678"}))
+	if err != nil {
+		t.Fatalf("refresh 成功应返回 PanClient，got error: %v", err)
+	}
+	if pc == nil {
+		t.Fatal("refresh 成功应返回 PanClient，got nil")
+	}
+
+	// 验证缓存已更新
+	cache, err := auth.LoadPCTokenCache(cachePath)
+	if err != nil {
+		t.Fatalf("加载缓存失败: %v", err)
+	}
+	ut := cache.Users["13812345678"]
+	if ut.AppToken.SessionKey != "new_session_key" {
+		t.Errorf("refresh 后 SessionKey = %q, want new_session_key", ut.AppToken.SessionKey)
+	}
+	if ut.AppToken.SskAccessToken != "cached_ssk" {
+		t.Errorf("refresh 后应保留 SskAccessToken = %q, want cached_ssk", ut.AppToken.SskAccessToken)
+	}
+	if cache.ActiveUser != "13812345678" {
+		t.Errorf("refresh 后 ActiveUser = %q, want 13812345678", cache.ActiveUser)
+	}
+}
+
+func TestLoginPC_CacheMiss_RefreshFail_AppLogin(t *testing.T) {
+	// 缓存过期 + refresh 失败 → loginPC 回退到 AppLogin
+	cachePath := setupTestCache(t, &auth.PCTokenCache{
+		Version: 1,
+		Users: map[string]*auth.PCUserToken{
+			"13812345678": {
+				AppToken: cloudpan.AppLoginToken{
+					SessionKey:           "old_session_key",
+					SessionSecret:        "old_secret",
+					AccessToken:          "invalid_access_token",
+					SskAccessToken:       "cached_ssk",
+					SskAccessTokenExpiresIn: time.Now().Add(-1 * time.Hour).UnixMilli(),
+				},
+				Nickname: "WillRelogin",
+			},
+		},
+		ActiveUser: "",
+	})
+
+	// httptest server: getSessionForPC.action 返回 500（refresh 失败）
+	// 但 AppLogin 的端点不通（HTTP 404）→ 最终应返回 AppLogin 错误
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "getSessionForPC") {
+			http.Error(w, "session refresh failed", http.StatusInternalServerError)
+			return
+		}
+		// AppLogin endpoint → 404 (not handled by this server)
+		http.Error(w, "not found", http.StatusNotFound)
+	}))
+	defer srv.Close()
+
+	oldURL := cloudpan.API_URL
+	cloudpan.API_URL = srv.URL
+	defer func() { cloudpan.API_URL = oldURL }()
+
+	_, err := loginPC(ctxOf(map[string]string{
+		"username": "13812345678",
+		"password": "any-password",
+	}))
+	if err == nil {
+		t.Fatal("refresh 失败 + AppLogin 失败应返回 error，got nil")
+	}
+	if !strings.Contains(err.Error(), "AppLogin") {
+		t.Errorf("err 应包含 AppLogin（回退到完整登录），got: %v", err)
+	}
+
+	// 验证缓存未更新（refresh 失败 + AppLogin 失败 → 不应写入错误 token）
+	cache, err := auth.LoadPCTokenCache(cachePath)
+	if err != nil {
+		t.Fatalf("加载缓存失败: %v", err)
+	}
+	if cache.ActiveUser == "13812345678" && cache.Users["13812345678"] != nil {
+		// AppLogin 失败不应更新缓存中的 token
+		ut := cache.Users["13812345678"]
+		if ut.AppToken.SessionKey != "old_session_key" {
+			t.Errorf("回退失败后 SessionKey 不应变 = %q, want old_session_key", ut.AppToken.SessionKey)
+		}
+	}
+}
+
+// setupTestCache 创建临时缓存文件并写入内容
+func setupTestCache(t *testing.T, cache *auth.PCTokenCache) string {
+	t.Helper()
+	tmpDir := t.TempDir()
+	cachePath := tmpDir + "/pc_token_cache.json"
+	// 覆盖 DefaultConfigDir 使其指向临时目录
+	_ = os.Setenv("CLOUD189_CONFIG_DIR", tmpDir)
+	if err := auth.SavePCTokenCache(cachePath, cache); err != nil {
+		t.Fatalf("写入测试缓存失败: %v", err)
+	}
+	return cachePath
+}
