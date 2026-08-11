@@ -90,11 +90,6 @@ func TestConfirmYes_FlagYes_Bypasses(t *testing.T) {
 }
 
 func TestConfirmYes_NoFlag_NonTTY_Rejects(t *testing.T) {
-	// isTerminal 通过 os.Stdin.Mode() & CharDevice 判断；
-	// 在交互 shell 下 stdin 是 charDevice，此时 confirmYes 走 TTY 询问路径，
-	// 跑这个测试时如果没有 yes 输入会被 cancel。这并**不是**我们想覆盖的语义。
-	// 我们改为：把 os.Stdin 换成一个普通文件（不是 charDevice），isTerminal 返回 false，
-	// confirmYes 应该立即 error 而**不**阻塞等输入。
 	tmp, err := ioutil.TempFile("", "stdin-")
 	if err != nil {
 		t.Fatal(err)
@@ -106,7 +101,6 @@ func TestConfirmYes_NoFlag_NonTTY_Rejects(t *testing.T) {
 	os.Stdin = tmp
 	defer func() { os.Stdin = oldStdin }()
 
-	// ctxOfBool(nil) 不注册 yes flag
 	got := confirmYes(ctxOfBool(nil), "test")
 	if got == nil {
 		t.Fatal("非 TTY + 无 --yes 应 error，got nil")
@@ -121,7 +115,7 @@ func TestConfirmYes_NoFlag_NonTTY_Rejects(t *testing.T) {
 func TestLoginPC_AppLogin_ServerError_WrapCheck(t *testing.T) {
 	old := cloudpan.API_URL
 	defer func() { cloudpan.API_URL = old }()
-	cloudpan.API_URL = "http://127.0.0.1:1" // 不可达
+	cloudpan.API_URL = "http://127.0.0.1/1"
 
 	_, err := loginPC(ctxOf(map[string]string{
 		"username": "u", "password": "p",
@@ -137,10 +131,9 @@ func TestLoginPC_AppLogin_ServerError_WrapCheck(t *testing.T) {
 	}
 }
 
-// ===================== pc-mv 写操作门禁（直接调 CmdPcMv().Action） =====================
+// ===================== pc-mv 写操作门禁 =====================
 
 func TestPcMv_ConfirmGate_RejectsNonTTY_NoYes(t *testing.T) {
-	// 把 os.Stdin 换为普通文件让 isTerminal 返回 false
 	tmp, err := ioutil.TempFile("", "stdin-")
 	if err != nil {
 		t.Fatal(err)
@@ -183,14 +176,6 @@ func TestDirMarker_FolderFalse(t *testing.T) {
 
 // ===================== helpers =====================
 
-// ctxOf 构造一个 *cli.Context，flags 是 string 类型 set。
-// urfave/cli v1.21.1 的 NewContext 第二个参数是 *flag.FlagSet；
-// 我们注册一个空 set 让 ctx 走通，但 resolver 通过 FlagContext 拿值。
-// 由于 cli.Context.String/Bool 走 FlagContext.Lookup，与 set 名字一致
-// 才取到值；此处直接调用 resolveCreds 接收 *cli.Context，需要保证 flag 有名字。
-//
-// 实际验证：在 cmd Set 里注册同名 flag；这里我们用 cli.NewContext + 临时的 flag.FlagSet
-// 把字符串 flag 装进去。
 func ctxOf(strFlags map[string]string) *cli.Context {
 	return ctxOfArgs(strFlags, nil, nil)
 }
@@ -209,19 +194,16 @@ func ctxOfArgs(strFlags map[string]string, boolFlags map[string]bool, args []str
 		fs.Bool(k, v, "")
 	}
 	if len(args) > 0 {
-		// 必须 Parse 一次，flag.FlagSet.Args() 才能看到位置参数
 		_ = fs.Parse(args)
 	}
 	return cli.NewContext(cli.NewApp(), fs, nil)
 }
 
-// 避免类型未使用
 var _ = []string{}
 
 // ===================== PC token 缓存集成测试 =====================
 
 func TestLoginPC_CacheHit(t *testing.T) {
-	// 缓存命中 → loginPC 直接从缓存返回，不调用任何 API
 	cachePath := setupTestCache(t, &auth.PCTokenCache{
 		Version: 1,
 		Users: map[string]*auth.PCUserToken{
@@ -239,9 +221,8 @@ func TestLoginPC_CacheHit(t *testing.T) {
 		ActiveUser: "13812345678",
 	})
 
-	// API_URL 设为不可达 → 若 loginPC 调用 API 则失败
 	oldURL := cloudpan.API_URL
-	cloudpan.API_URL = "http://127.0.0.1:1"
+	cloudpan.API_URL = "http://127.0.0.1/1"
 	defer func() { cloudpan.API_URL = oldURL }()
 
 	pc, err := loginPC(ctxOf(map[string]string{"username": "13812345678"}))
@@ -255,7 +236,6 @@ func TestLoginPC_CacheHit(t *testing.T) {
 }
 
 func TestLoginPC_CacheMiss_RefreshSuccess(t *testing.T) {
-	// 缓存过期但 refresh 成功 → loginPC 用 refresh 结果，不调用 AppLogin
 	cachePath := setupTestCache(t, &auth.PCTokenCache{
 		Version: 1,
 		Users: map[string]*auth.PCUserToken{
@@ -265,7 +245,7 @@ func TestLoginPC_CacheMiss_RefreshSuccess(t *testing.T) {
 					SessionSecret:        "old_secret",
 					AccessToken:          "valid_access_token",
 					SskAccessToken:       "cached_ssk",
-					SskAccessTokenExpiresIn: time.Now().Add(-1 * time.Hour).UnixMilli(), // 已过期
+					SskAccessTokenExpiresIn: time.Now().Add(-1 * time.Hour).UnixMilli(),
 				},
 				Nickname: "RefreshUser",
 			},
@@ -273,7 +253,6 @@ func TestLoginPC_CacheMiss_RefreshSuccess(t *testing.T) {
 		ActiveUser: "",
 	})
 
-	// httptest server: getSessionForPC.action 返回新 session
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.Contains(r.URL.Path, "getSessionForPC") {
 			w.Header().Set("Content-Type", "application/xml")
@@ -302,7 +281,6 @@ func TestLoginPC_CacheMiss_RefreshSuccess(t *testing.T) {
 		t.Fatal("refresh 成功应返回 PanClient，got nil")
 	}
 
-	// 验证缓存已更新
 	cache, err := auth.LoadPCTokenCache(cachePath)
 	if err != nil {
 		t.Fatalf("加载缓存失败: %v", err)
@@ -320,7 +298,6 @@ func TestLoginPC_CacheMiss_RefreshSuccess(t *testing.T) {
 }
 
 func TestLoginPC_CacheMiss_RefreshFail_AppLogin(t *testing.T) {
-	// 缓存过期 + refresh 失败 → loginPC 回退到 AppLogin
 	cachePath := setupTestCache(t, &auth.PCTokenCache{
 		Version: 1,
 		Users: map[string]*auth.PCUserToken{
@@ -338,14 +315,11 @@ func TestLoginPC_CacheMiss_RefreshFail_AppLogin(t *testing.T) {
 		ActiveUser: "",
 	})
 
-	// httptest server: getSessionForPC.action 返回 500（refresh 失败）
-	// 但 AppLogin 的端点不通（HTTP 404）→ 最终应返回 AppLogin 错误
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.Contains(r.URL.Path, "getSessionForPC") {
 			http.Error(w, "session refresh failed", http.StatusInternalServerError)
 			return
 		}
-		// AppLogin endpoint → 404 (not handled by this server)
 		http.Error(w, "not found", http.StatusNotFound)
 	}))
 	defer srv.Close()
@@ -365,17 +339,72 @@ func TestLoginPC_CacheMiss_RefreshFail_AppLogin(t *testing.T) {
 		t.Errorf("err 应包含 AppLogin（回退到完整登录），got: %v", err)
 	}
 
-	// 验证缓存未更新（refresh 失败 + AppLogin 失败 → 不应写入错误 token）
 	cache, err := auth.LoadPCTokenCache(cachePath)
 	if err != nil {
 		t.Fatalf("加载缓存失败: %v", err)
 	}
 	if cache.ActiveUser == "13812345678" && cache.Users["13812345678"] != nil {
-		// AppLogin 失败不应更新缓存中的 token
 		ut := cache.Users["13812345678"]
 		if ut.AppToken.SessionKey != "old_session_key" {
 			t.Errorf("回退失败后 SessionKey 不应变 = %q, want old_session_key", ut.AppToken.SessionKey)
 		}
+	}
+}
+
+// TDD: loginPC 在 SavePCTokenCache 失败时应 propagation error 而非 swallow
+// RED: 当前代码 _ = auth.SavePCTokenCache() 忽略错误 → 此测试 FAIL
+// 使用 auth.SavePCTokenCacheFn seam 注入 mock failure
+func TestLoginPC_RefreshSuccess_CacheWriteErrorPropagated(t *testing.T) {
+	setupTestCache(t, &auth.PCTokenCache{
+		Version: 1,
+		Users: map[string]*auth.PCUserToken{
+			"13812345678": {
+				AppToken: cloudpan.AppLoginToken{
+					SessionKey:           "old_session_key",
+					SessionSecret:        "old_secret",
+					AccessToken:          "valid_access_token",
+					SskAccessToken:       "cached_ssk",
+					SskAccessTokenExpiresIn: time.Now().Add(-1 * time.Hour).UnixMilli(),
+				},
+			},
+		},
+		ActiveUser: "",
+	})
+
+	// refresh httptest server（getSessionForPC action 格式）
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "getSessionForPC") {
+			w.Header().Set("Content-Type", "application/xml")
+			fmt.Fprint(w, `<userSession>`+
+				`<sessionKey>new_session_key</sessionKey>`+
+				`<sessionSecret>new_secret</sessionSecret>`+
+				`<familySessionKey>new_family_key</familySessionKey>`+
+				`<familySessionSecret>new_family_secret</familySessionSecret>`+
+				`<keepAlive>0</keepAlive>`+
+				`</userSession>`)
+			return
+		}
+		http.Error(w, "unexpected: "+r.URL.Path, http.StatusNotFound)
+	}))
+	defer srv.Close()
+
+	oldURL := cloudpan.API_URL
+	cloudpan.API_URL = srv.URL
+	defer func() { cloudpan.API_URL = oldURL }()
+
+	// SavePCTokenCacheFn seam: mock 为永远失败
+	origFn := auth.SavePCTokenCacheFn
+	auth.SavePCTokenCacheFn = func(path string, cache *auth.PCTokenCache) error {
+		return fmt.Errorf("mock: 磁盘写入失败（测试注入）")
+	}
+	defer func() { auth.SavePCTokenCacheFn = origFn }()
+
+	_, err := loginPC(ctxOf(map[string]string{"username": "13812345678"}))
+	if err == nil {
+		t.Fatal("缓存写入失败时 loginPC 应返回 error，got nil（当前 _ = swallows error → FAIL）")
+	}
+	if !strings.Contains(err.Error(), "缓存") {
+		t.Errorf("err 应提及缓存失败，got: %v", err)
 	}
 }
 
@@ -384,7 +413,6 @@ func setupTestCache(t *testing.T, cache *auth.PCTokenCache) string {
 	t.Helper()
 	tmpDir := t.TempDir()
 	cachePath := tmpDir + "/pc_token_cache.json"
-	// 覆盖 DefaultConfigDir 使其指向临时目录
 	_ = os.Setenv("CLOUD189_CONFIG_DIR", tmpDir)
 	if err := auth.SavePCTokenCache(cachePath, cache); err != nil {
 		t.Fatalf("写入测试缓存失败: %v", err)

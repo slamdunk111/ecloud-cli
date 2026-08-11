@@ -56,6 +56,10 @@ func SavePCTokenCache(path string, cache *PCTokenCache) error {
 	return nil
 }
 
+// SavePCTokenCacheFn 是 SavePCTokenCache 的可替换引用（测试 seam）。
+// 生产环境 = SavePCTokenCache；测试中可替换为 mock。
+var SavePCTokenCacheFn = SavePCTokenCache
+
 // LoadPCTokenCache 从 JSON 文件加载 token 缓存
 func LoadPCTokenCache(path string) (*PCTokenCache, error) {
 	data, err := os.ReadFile(path)

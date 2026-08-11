@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"os"
 	"testing"
 	"time"
 
@@ -144,4 +145,34 @@ func TestClearCache(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Empty(t, loaded.Users)
 	assert.Empty(t, loaded.ActiveUser)
+}
+
+// TDD: SavePCTokenCache 在无法创建目录时应返回 error（而非静默失败）
+// 这是 loginPC 能 propagation error 的前提条件。
+func TestSavePCTokenCache_ReturnsErrorOnUnwritablePath(t *testing.T) {
+	// 创建只读目录 → SavePCTokenCache 无法创建/写入文件，应返回 error
+	tmpDir := t.TempDir()
+	readOnlyDir := tmpDir + "/readonly"
+	err := os.Mkdir(readOnlyDir, 0500)
+	if err != nil {
+		t.Fatalf("创建只读目录失败: %v", err)
+	}
+	// 恢复权限（清理时 rmdir 需要写权限）
+	defer os.Chmod(readOnlyDir, 0700)
+
+	cache := &PCTokenCache{
+		Version: 1,
+		Users: map[string]*PCUserToken{
+			"13812345678": {
+				AppToken: cloudpan.AppLoginToken{
+					SessionKey: "test_session_key",
+				},
+			},
+		},
+	}
+
+	err = SavePCTokenCache(readOnlyDir+"/pc_token_cache.json", cache)
+	if err == nil {
+		t.Fatal("只读目录应返回 error，got nil")
+	}
 }
