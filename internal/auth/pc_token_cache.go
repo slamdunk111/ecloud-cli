@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/tickstep/cloudpan189-api/cloudpan"
@@ -40,11 +41,14 @@ func defaultCachePath() string {
 	return "pc_token_cache.json"
 }
 
-// SavePCTokenCache 持久化 token 缓存到 JSON 文件
+// SavePCTokenCache 持久化 token 缓存到 JSON 文件（自动创建父目录）
 func SavePCTokenCache(path string, cache *PCTokenCache) error {
 	data, err := json.MarshalIndent(cache, "", "  ")
 	if err != nil {
 		return fmt.Errorf("序列化 token 缓存失败: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return fmt.Errorf("创建缓存目录失败: %w", err)
 	}
 	if err := os.WriteFile(path, data, 0600); err != nil {
 		return fmt.Errorf("写入 token 缓存文件失败: %w", err)

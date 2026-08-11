@@ -34,7 +34,9 @@ func loginPC(c *cli.Context) (*cloudpan.PanClient, error) {
 				userToken.AppToken = *newToken
 				userToken.LastRefresh = time.Now().UnixMilli()
 				cache.ActiveUser = phone
-				_ = auth.SavePCTokenCache(cachePath, cache)
+				if err := auth.SavePCTokenCache(cachePath, cache); err != nil {
+					return nil, fmt.Errorf("refresh 成功但缓存失败: %w", err)
+				}
 				return pc, nil
 			}
 			// refresh 失败 → 回退到完整登录
@@ -67,7 +69,9 @@ func loginPC(c *cli.Context) (*cloudpan.PanClient, error) {
 		LastLogin:   time.Now().UnixMilli(),
 		LastRefresh: time.Now().UnixMilli(),
 	}
-	_ = auth.SavePCTokenCache(cachePath, cache)
+	if err := auth.SavePCTokenCache(cachePath, cache); err != nil {
+		return nil, fmt.Errorf("登录成功但缓存失败: %w", err)
+	}
 
 	return pc, nil
 }
@@ -234,7 +238,9 @@ func CmdPcLogin() cli.Command {
 			if cache, err := auth.LoadPCTokenCache(cachePath); err == nil {
 				if ut, ok := cache.Users[resolvePhone(c)]; ok {
 					ut.Nickname = userInfo.Nickname
-					_ = auth.SavePCTokenCache(cachePath, cache)
+					if serr := auth.SavePCTokenCache(cachePath, cache); serr != nil {
+						fmt.Printf("警告: 更新 nickname 缓存失败: %v\n", serr)
+					}
 				}
 			}
 			fmt.Printf("PC 模式登录成功！\n")
