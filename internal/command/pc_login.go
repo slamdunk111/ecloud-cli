@@ -225,26 +225,13 @@ func CmdPcLogin() cli.Command {
 			}
 
 			// 正常登录
-			client, err := loginPC(c)
+			cachePath := auth.DefaultConfigDir() + "/pc_token_cache.json"
+			_, err := loginPC(c)
 			if err != nil {
 				return err
 			}
-			userInfo, apiErr := client.GetUserInfo()
-			if apiErr != nil {
-				return fmt.Errorf("PC 模式登录失败: 无法获取用户信息: %w", apiErr)
-			}
-			// 登录成功后更新缓存中的 nickname
-			cachePath := auth.DefaultConfigDir() + "/pc_token_cache.json"
-			if cache, err := auth.LoadPCTokenCache(cachePath); err == nil {
-				if ut, ok := cache.Users[resolvePhone(c)]; ok {
-					ut.Nickname = userInfo.Nickname
-					if serr := auth.SavePCTokenCacheFn(cachePath, cache); serr != nil {
-						fmt.Printf("警告: 更新 nickname 缓存失败: %v\n", serr)
-					}
-				}
-			}
 			fmt.Printf("PC 模式登录成功！\n")
-			fmt.Printf("  昵称: %s\n", userInfo.Nickname)
+			fmt.Printf("  账号: %s\n", resolvePhone(c))
 			fmt.Printf("  token 已缓存到 %s\n", cachePath)
 			return nil
 		},
