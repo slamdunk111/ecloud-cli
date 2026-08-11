@@ -48,7 +48,16 @@ var ErrBadArgs = errors.New("参数错误")
 var ErrNotLogined = errors.New("未登录账号")
 
 func GetActivePanClient() *cloudpan.PanClient {
-	return config.Config.ActiveUser().PanClient()
+	activeUser := config.Config.ActiveUser()
+	if activeUser != nil {
+		return activeUser.PanClient()
+	}
+	// nil ActiveUser → loginPC fallback（nil context → resolveCreds 读 env vars）
+	pc, err := loginPC(nil)
+	if err != nil {
+		return nil
+	}
+	return pc
 }
 
 func GetActiveUser() *config.PanUser {
@@ -56,16 +65,18 @@ func GetActiveUser() *config.PanUser {
 }
 
 func parseFamilyId(c *cli.Context) int64 {
-	familyId := config.Config.ActiveUser().ActiveFamilyId
-	if c.IsSet("familyId") {
-		fid, errfi := strconv.ParseInt(c.String("familyId"), 10, 64)
+	if v := c.String("familyId"); v != "" {
+		fid, errfi := strconv.ParseInt(v, 10, 64)
 		if errfi != nil {
-			familyId = 0
-		} else {
-			familyId = fid
+			return 0
 		}
+		return fid
 	}
-	return familyId
+	activeUser := config.Config.ActiveUser()
+	if activeUser != nil {
+		return activeUser.ActiveFamilyId
+	}
+	return 0
 }
 
 func CmdConfig() cli.Command {

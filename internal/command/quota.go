@@ -15,8 +15,8 @@ package command
 
 import (
 	"fmt"
+
 	"github.com/tickstep/cloudpan189-go/cmder"
-	"github.com/tickstep/cloudpan189-go/internal/config"
 	"github.com/tickstep/library-go/converter"
 	"github.com/urfave/cli"
 )
@@ -36,17 +36,27 @@ func CmdQuota() cli.Command {
 		Category:    "天翼云盘账号",
 		Before:      cmder.ReloadConfigFunc,
 		Action: func(c *cli.Context) error {
-			if config.Config.ActiveUser() == nil {
+			pc := GetActivePanClient()
+			if pc == nil {
 				fmt.Println("未登录账号")
 				return nil
 			}
 			q, err := RunGetQuotaInfo()
-			if err == nil {
-				fmt.Printf("账号: %s, uid: %d, 个人空间总额: %s, 个人空间已使用: %s, 比率: %f%%\n",
-					config.Config.ActiveUser().Nickname, config.Config.ActiveUser().UID,
-					converter.ConvertFileSize(q.Quota, 2), converter.ConvertFileSize(q.UsedSize, 2),
-					100*float64(q.UsedSize)/float64(q.Quota))
+			if err != nil {
+				fmt.Printf("获取配额失败: %v\n", err)
+				return nil
 			}
+			activeUser := GetActiveUser()
+			nickname := "未知"
+			uid := uint64(0)
+			if activeUser != nil {
+				nickname = activeUser.Nickname
+				uid = activeUser.UID
+			}
+			fmt.Printf("账号: %s, uid: %d, 个人空间总额: %s, 个人空间已使用: %s, 比率: %f%%\n",
+				nickname, uid,
+				converter.ConvertFileSize(q.Quota, 2), converter.ConvertFileSize(q.UsedSize, 2),
+				100*float64(q.UsedSize)/float64(q.Quota))
 			return nil
 		},
 	}

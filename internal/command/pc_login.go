@@ -77,27 +77,30 @@ func loginPC(c *cli.Context) (*cloudpan.PanClient, error) {
 }
 
 func resolveCreds(c *cli.Context) (string, string, error) {
-	user := firstNonEmpty(c.String("username"), os.Getenv("CLOUD189_USERNAME"))
+	user := os.Getenv("CLOUD189_USERNAME")
+	pass := os.Getenv("CLOUD189_PASSWORD")
+	if c != nil {
+		user = firstNonEmpty(c.String("username"), user)
+		pass = firstNonEmpty(c.String("password"), pass)
+	}
 	if user == "" {
 		return "", "", fmt.Errorf("缺少账号：--username 或 CLOUD189_USERNAME")
 	}
-	pass := c.String("password")
 	if pass == "" {
-		pass = os.Getenv("CLOUD189_PASSWORD")
-	}
-	if pass == "" {
-		if pf := c.String("password-file"); pf != "" {
-			f, err := os.Open(pf)
-			if err != nil {
-				return "", "", fmt.Errorf("打开 --password-file 失败: %w", err)
-			}
-			defer f.Close()
-			sc := bufio.NewScanner(f)
-			if sc.Scan() {
-				pass = strings.TrimRight(sc.Text(), "\r\n")
-			}
-			if err := sc.Err(); err != nil {
-				return "", "", fmt.Errorf("读 --password-file 失败: %w", err)
+		if c != nil {
+			if pf := c.String("password-file"); pf != "" {
+				f, err := os.Open(pf)
+				if err != nil {
+					return "", "", fmt.Errorf("打开 --password-file 失败: %w", err)
+				}
+				defer f.Close()
+				sc := bufio.NewScanner(f)
+				if sc.Scan() {
+					pass = strings.TrimRight(sc.Text(), "\r\n")
+				}
+				if err := sc.Err(); err != nil {
+					return "", "", fmt.Errorf("读 --password-file 失败: %w", err)
+				}
 			}
 		}
 	}
@@ -141,7 +144,10 @@ func isTerminal(f *os.File) bool {
 }
 
 func resolvePhone(c *cli.Context) string {
-	return firstNonEmpty(c.String("username"), os.Getenv("CLOUD189_USERNAME"))
+	if c != nil {
+		return firstNonEmpty(c.String("username"), os.Getenv("CLOUD189_USERNAME"))
+	}
+	return os.Getenv("CLOUD189_USERNAME")
 }
 
 // CmdPcLogin PC 模式登录：登录并缓存 token 到 ~/.cloud189/pc_token_cache.json
