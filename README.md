@@ -396,16 +396,25 @@ cloudpan189-go > help
 ```
 
 ### 登录
-需要先登录，已经登录过的可以跳过此步。登录成功后账号会加密存储在配置文件中，下一次程序启动会自动登录无需再次输入账号。
+
+使用 `pc-login` 命令登录天翼云盘 PC 模式。登录成功后 token 自动缓存到 `~/.cloud189/pc_token_cache.json`，后续 PC 命令（pc-ls/pc-mv/pc-rm/pc-mkdir）优先读缓存，token 过期前自动续期。
 
 ```shell
-cloudpan189-go > login -username=180xxxxxx12 -password=your_password
+# 方式一：命令行传密码
+cloudpan189-go pc-login -u=138xxxxxx12 -p=your_password
 
-天翼帐号登录成功:  AppUser
-cloudpan189-go:/ AppUser$ 
+# 方式二：密码文件
+cloudpan189-go pc-login -u=138xxxxxx12 --password-file=/path/to/pass
+
+# 方式三：环境变量（推荐，不暴露密码在进程参数中）
+export CLOUD189_USERNAME=138xxxxxx12
+export CLOUD189_PASSWORD=your_password
+cloudpan189-go pc-login
 ```
 
-**注意：** 由于天翼云盘API变更，本修复版使用AppToken模式登录，用户昵称显示为 "AppUser"。这不影响正常使用，文件列表、上传下载等功能均正常工作。
+凭证优先级：`--password` > `CLOUD189_PASSWORD` > `--password-file`（取第一行）
+
+登录成功后输出账号名和 token 缓存路径。使用 `--info` 查看缓存状态，`--clear` 清除指定账号的缓存。
 
 ### 查看文件列表
 ```shell
