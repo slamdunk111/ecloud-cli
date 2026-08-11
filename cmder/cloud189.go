@@ -2,9 +2,10 @@ package cmder
 
 import (
 	"fmt"
+	"sync"
+
 	"github.com/tickstep/cloudpan189-go/internal/config"
 	"github.com/urfave/cli"
-	"sync"
 )
 
 var (
