@@ -32,8 +32,8 @@
 
 **关键示例**：
 ```bash
-export CLOUD189_USERNAME="18058169312"
-export CLOUD189_PASSWORD='xql2025@HW'
+export CLOUD189_USERNAME="138xxxxxx12"
+export CLOUD189_PASSWORD='your_password'
 
 # 列根目录
 ./cloudpan189-go pc-ls /

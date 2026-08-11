@@ -21,7 +21,7 @@ func TestLoginPC_NilCtx_NoPassword_NOptPassword(t *testing.T) {
 // TestLoginPC_NilCtx_UsernameOnly_NOptPassword E2E-4 对应测试
 // 验证 loginPC(nil) + 有 username 无 password 时返回 error
 func TestLoginPC_NilCtx_UsernameOnly_NOptPassword(t *testing.T) {
-	os.Setenv("CLOUD189_USERNAME", "18058169312")
+	os.Setenv("CLOUD189_USERNAME", "13800000000")
 	os.Unsetenv("CLOUD189_PASSWORD")
 	defer os.Unsetenv("CLOUD189_USERNAME")
 	
