@@ -14,7 +14,9 @@
 
 package cloudpan
 
-const (
+// WEB_URL 为 var（非 const）以便在单测中注入 httptest mock server 覆盖端点，
+// 如 GetUserInfo() 等 WEB_URL 端点。运行期取值不变。
+var (
 	WEB_URL string = "https://cloud.189.cn"
 	AUTH_URL string = "https://open.e.189.cn/api/logbox/oauth2"
 )

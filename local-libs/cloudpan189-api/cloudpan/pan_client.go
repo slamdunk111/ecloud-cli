@@ -60,6 +60,10 @@ func NewPanClient(webToken WebLoginToken, appToken AppLoginToken) *PanClient {
 	}
 }
 
-//func (p *PanClient) HttpClient() *requester.HTTPClient {
-//	return p.client
-//}
+// SetCookieForTest 为测试注入 cookie（将 httptest server 的 cookie 加入 PanClient 的 cookie jar）。
+func (p *PanClient) SetCookieForTest(serverURL string, name string, value string) {
+	u, _ := url.Parse(serverURL)
+	p.client.Jar.SetCookies(u, []*http.Cookie{
+		{Name: name, Value: value, Domain: u.Host, Path: "/"},
+	})
+}

@@ -25,6 +25,7 @@ import (
 	"github.com/urfave/cli"
 
 	"github.com/tickstep/cloudpan189-api/cloudpan"
+	"github.com/tickstep/cloudpan189-api/cloudpan/apierror"
 	"github.com/tickstep/cloudpan189-go/internal/config"
 )
 
@@ -47,12 +48,25 @@ const (
 var ErrBadArgs = errors.New("参数错误")
 var ErrNotLogined = errors.New("未登录账号")
 
+// isTokenExpired 检测 PanClient 的 session 是否过期。
+// nil PanClient 视为未过期（由调用方处理 nil fallback 逻辑）。
+func isTokenExpired(pc *cloudpan.PanClient) bool {
+	if pc == nil {
+		return false
+	}
+	_, apiErr := pc.GetUserInfo()
+	return apiErr != nil && apiErr.Code == apierror.ApiCodeTokenExpiredCode
+}
+
 func GetActivePanClient() *cloudpan.PanClient {
 	activeUser := config.Config.ActiveUser()
 	if activeUser != nil {
-		return activeUser.PanClient()
+		pc := activeUser.PanClient()
+		if pc != nil && !isTokenExpired(pc) {
+			return pc
+		}
 	}
-	// nil ActiveUser → loginPC fallback（nil context → resolveCreds 读 env vars）
+	// nil ActiveUser / nil PanClient / stale session → loginPC fallback
 	pc, err := loginPC(nil)
 	if err != nil {
 		return nil
@@ -63,9 +77,12 @@ func GetActivePanClient() *cloudpan.PanClient {
 func GetActiveUser() *config.PanUser {
 	activeUser := config.Config.ActiveUser()
 	if activeUser != nil {
-		return activeUser
+		pc := activeUser.PanClient()
+		if pc != nil && !isTokenExpired(pc) {
+			return activeUser
+		}
 	}
-	// nil ActiveUser → 尝试从 PC token 缓存构建临时 PanUser
+	// nil ActiveUser / nil PanClient / stale session → PC token 缓存 fallback
 	pc, err := loginPC(nil)
 	if err != nil || pc == nil {
 		return nil
