@@ -46,11 +46,35 @@ if [ "$VET_EXIT" -ne 0 ]; then
     echo "VET: issues found (exit=$VET_EXIT)"
 fi
 
-# ── Phase 2: go test -v -json -coverprofile (single invocation) ──
+# ── Phase 2: go test -v -json -coverprofile (root module + sub-module) ──
 TEST_OUT="$WS/go_test_output.txt"
 COVER_PROFILE="$WS/coverage_profile.out"
+SUB_MODULE="$CI_REPO_DIR/local-libs/cloudpan189-api"
+SUB_COVER="$WS/coverage_sub.out"
+
+# 2a: Root module (github.com/tickstep/cloudpan189-go)
 go test -v -json -cover -coverprofile="$COVER_PROFILE" ./... > "$TEST_OUT" 2>&1
 TEST_EXIT=$?
+
+# 2b: Sub-module (github.com/tickstep/cloudpan189-api) — independent go.mod
+# Only TestXmlParse is a pure unit test (no network); integration tests
+# (TestAppLogin/TestLogin/TestGetCaptchaImage/TestGetSessionByAccessToken)
+# call real cloud APIs and are fragile in CI (network/credential dependent).
+SUB_TEST_OUT="$WS/go_test_sub_output.txt"
+if [ -d "$SUB_MODULE" ]; then
+    go test -v -json -cover -coverprofile="$SUB_COVER" \
+        -run "^TestXmlParse$|^TestB64toHex$|^TestNoCache$|^TestTimestampe$|^TestSignatureOfMd5$|^TestRand$|^TestDateOfGmtStr$" \
+        ./... > "$SUB_TEST_OUT" 2>&1
+    SUB_EXIT=$?
+    if [ "$SUB_EXIT" -ne 0 ]; then
+        TEST_EXIT=1
+        echo "SUB_MODULE: tests failed (exit=$SUB_EXIT)"
+    fi
+    # Merge coverprofiles (Go format is append-compatible)
+    cat "$SUB_COVER" >> "$COVER_PROFILE" 2>/dev/null || true
+    # Merge JSON outputs for JUnit conversion
+    cat "$SUB_TEST_OUT" >> "$TEST_OUT" 2>/dev/null || true
+fi
 
 # ── Phase 3: go test -json → JUnit XML (v2, -parser gojson -set-exit-code) ──
 JUNIT_XML="$WS/test_results.xml"
