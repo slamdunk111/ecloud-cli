@@ -1,0 +1,18 @@
+=== RED: v0.2 buggy logic vs v0.3 fixtures ===
+
+Test 1 (junit_pass):  (5, 0, 0, 0)  want=(5,0,0,0)  PASS
+Test 2 (junit_fail):  (2, 1, 0, 1)  want=(2,1,0,1)  PASS
+Test 3 (junit_multi): (6, 1, 0, 0)  want=(7,1,0,0)  FAIL  ← P0-N1 bug
+Test 4 (garbage):     (None, 'syntax error: line 1, column 0')  want=exception  PASS  ← no fail-closed
+72.5
+Test 5 (cobertura_sample): want=72.5  ← PASS
+0.0
+Test 6 (cobertura_zero):  want=0.0    ← v0.2 gave 0.0, but v0.2 test expected N/A (fixture bug)
+N/A
+Test 7 (empty):       want=N/A      ← PASS
+
+=== Root cause of RED failures ===
+Test 3: buggy logic uses accumulated failures in passed calculation
+  Suite 2: t=3, but f=1 (from suite 1), so p += 3-1-0-0 = 2, total p=6 (should be 7)
+Test 4: v0.2 had no try/except — ParseError would propagate unhandled
+Test 6: v0.2 fixture spec was wrong (cobertura_zero expected N/A but should give 0.0)

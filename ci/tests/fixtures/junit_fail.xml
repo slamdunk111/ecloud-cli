@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite tests="4" failures="1" errors="0" skipped="1" name="fail_pkg">
+  <testcase classname="pkg.TestB" name="TestOk1"/>
+  <testcase classname="pkg.TestB" name="TestFail"><failure message="boom"/></testcase>
+  <testcase classname="pkg.TestB" name="TestSkip"><skipped/></testcase>
+  <testcase classname="pkg.TestB" name="TestOk2"/>
+</testsuite>

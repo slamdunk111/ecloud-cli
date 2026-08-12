@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite tests="5" failures="1" errors="0" skipped="0" name="pkg_a">
+    <testcase classname="pkg_a.TestA" name="TestOne"/>
+    <testcase classname="pkg_a.TestA" name="TestTwo"/>
+    <testcase classname="pkg_a.TestA" name="TestThree"/>
+    <testcase classname="pkg_a.TestA" name="TestFail"><failure message="fail"/></testcase>
+    <testcase classname="pkg_a.TestA" name="TestFive"/>
+  </testsuite>
+  <testsuite tests="3" failures="0" errors="0" skipped="0" name="pkg_b">
+    <testcase classname="pkg_b.TestB" name="TestAlpha"/>
+    <testcase classname="pkg_b.TestB" name="TestBeta"/>
+    <testcase classname="pkg_b.TestB" name="TestGamma"/>
+  </testsuite>
+</testsuites>

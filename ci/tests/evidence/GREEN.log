@@ -1,0 +1,8 @@
+OK: single suite pass-only
+OK: single suite fail+skip
+OK: multi-suite: 5+3 tests, 1 failure in first suite
+OK: garbage xml → fail-closed error
+OK: cobertura line-rate parsing
+OK: zero coverage → 0.0%
+OK: empty file → N/A
+=== All 7 fixture tests passed ===

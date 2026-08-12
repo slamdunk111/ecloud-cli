@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite tests="5" failures="0" errors="0" skipped="0" name="pass_pkg">
+  <testcase classname="pkg.TestA" name="TestOne"/>
+  <testcase classname="pkg.TestA" name="TestTwo"/>
+  <testcase classname="pkg.TestA" name="TestThree"/>
+  <testcase classname="pkg.TestA" name="TestFour"/>
+  <testcase classname="pkg.TestA" name="TestFive"/>
+</testsuite>

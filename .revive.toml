@@ -1,0 +1,6 @@
+# .revive.toml — cloudpan189-go-revive lint config
+# Uses revive built-in default rules; -set_exit_status in ci_go.sh makes lint
+# failures visible as non-zero exit code. Add rule tweaks here after first CI run.
+#
+# NOTE: revive does NOT auto-discover .revive.toml in project root;
+# ci_go.sh Phase 1 passes -config explicitly.
