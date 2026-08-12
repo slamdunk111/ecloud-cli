@@ -149,7 +149,12 @@ func TestClearCache(t *testing.T) {
 
 // TDD: SavePCTokenCache 在无法创建目录时应返回 error（而非静默失败）
 // 这是 loginPC 能 propagation error 的前提条件。
+// Root 用户不受文件系统权限限制（CAP_DAC_OVERRIDE），
+// 因此该测试在 root 环境下无法触发预期错误，直接 skip。
 func TestSavePCTokenCache_ReturnsErrorOnUnwritablePath(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("skipping permission test: running as root bypasses filesystem permissions")
+	}
 	// 创建只读目录 → SavePCTokenCache 无法创建/写入文件，应返回 error
 	tmpDir := t.TempDir()
 	readOnlyDir := tmpDir + "/readonly"
