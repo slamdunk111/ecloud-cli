@@ -61,7 +61,20 @@ func GetActivePanClient() *cloudpan.PanClient {
 }
 
 func GetActiveUser() *config.PanUser {
-	return config.Config.ActiveUser()
+	activeUser := config.Config.ActiveUser()
+	if activeUser != nil {
+		return activeUser
+	}
+	// nil ActiveUser → 尝试从 PC token 缓存构建临时 PanUser
+	pc, err := loginPC(nil)
+	if err != nil || pc == nil {
+		return nil
+	}
+	userInfo, apiErr := pc.GetUserInfo()
+	if apiErr != nil {
+		return nil
+	}
+	return config.NewPanUserFromPC(pc, userInfo)
 }
 
 func parseFamilyId(c *cli.Context) int64 {
