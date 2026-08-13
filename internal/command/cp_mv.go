@@ -127,7 +127,7 @@ func RunCopy(paths ...string) {
 		TargetFolderId: targetFile.FileId,
 	}
 
-	taskId, err1 := activeUser.PanClient().CreateBatchTask(taskParam)
+	taskId, err1 := activeUser.PanClient().AppCreateBatchTask(familyId, taskParam)
 	if err1 != nil {
 		fmt.Println("无法复制文件，请稍后重试")
 		return
@@ -136,7 +136,7 @@ func RunCopy(paths ...string) {
 
 	// check task
 	time.Sleep(time.Duration(200) * time.Millisecond)
-	taskRes, err2 := activeUser.PanClient().CheckBatchTask(cloudpan.BatchTaskTypeCopy, taskId)
+	taskRes, err2 := activeUser.PanClient().AppCheckBatchTask(familyId, cloudpan.BatchTaskTypeCopy, taskId)
 	if err2 != nil {
 		fmt.Println("无法复制文件，请稍后重试")
 		return
@@ -199,7 +199,7 @@ func RunMove(familyId int64, paths ...string) {
 			TargetFolderId: targetFile.FileId,
 		}
 
-		taskId, err1 := activeUser.PanClient().CreateBatchTask(taskParam)
+		taskId, err1 := activeUser.PanClient().AppCreateBatchTask(familyId, taskParam)
 		if err1 != nil {
 			fmt.Println("无法移动文件，请稍后重试")
 			return
@@ -208,7 +208,7 @@ func RunMove(familyId int64, paths ...string) {
 
 		// check task
 		time.Sleep(time.Duration(200) * time.Millisecond)
-		taskRes, err2 := activeUser.PanClient().CheckBatchTask(cloudpan.BatchTaskTypeMove, taskId)
+		taskRes, err2 := activeUser.PanClient().AppCheckBatchTask(familyId, cloudpan.BatchTaskTypeMove, taskId)
 		if err2 != nil {
 			fmt.Println("无法移动文件，请稍后重试")
 			return

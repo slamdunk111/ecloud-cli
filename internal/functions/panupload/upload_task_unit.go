@@ -427,11 +427,7 @@ StepUploadPrepareUpload:
 
 			var taskId string
 			var err *apierror.ApiError
-			if utu.FamilyId > 0 {
-				taskId, err = utu.PanClient.AppCreateBatchTask(utu.FamilyId, delParam)
-			} else {
-				taskId, err = utu.PanClient.CreateBatchTask(delParam)
-			}
+			taskId, err = utu.PanClient.AppCreateBatchTask(utu.FamilyId, delParam)
 
 			if err != nil || taskId == "" {
 				result.Err = err

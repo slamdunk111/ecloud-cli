@@ -16,6 +16,7 @@ package command
 import (
 	"fmt"
 
+	"github.com/tickstep/cloudpan189-api/cloudpan/apierror"
 	"github.com/tickstep/cloudpan189-go/cmder"
 	"github.com/tickstep/library-go/converter"
 	"github.com/urfave/cli"
@@ -63,9 +64,16 @@ func CmdQuota() cli.Command {
 }
 
 func RunGetQuotaInfo() (quotaInfo *QuotaInfo, error error) {
-	user, err := GetActivePanClient().GetUserInfo()
-	if err != nil {
-		return nil, err
+	pc := GetActivePanClient()
+	if pc == nil {
+		return nil, fmt.Errorf("未登录账号")
+	}
+	user, apiErr := pc.GetUserInfo()
+	if apiErr != nil {
+		if apiErr.Code == apierror.ApiCodeTokenExpiredCode {
+			return nil, fmt.Errorf("PC-mode 登录不支持 quota 查询（需要 Web cookie），请使用 Web 端登录查看配额")
+		}
+		return nil, apiErr
 	}
 	return &QuotaInfo{
 		UsedSize: int64(user.UsedSize),

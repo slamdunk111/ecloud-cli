@@ -162,11 +162,7 @@ func DelRemoteFileFromDB(familyId int64, localDir string, savePath string, flagS
 			TaskInfos: cloudpan.BatchTaskInfoList{infoItem},
 		}
 
-		if familyId > 0 {
-			taskId, err = activeUser.PanClient().AppCreateBatchTask(familyId, delParam)
-		} else {
-			taskId, err = activeUser.PanClient().CreateBatchTask(delParam)
-		}
+		taskId, err = activeUser.PanClient().AppCreateBatchTask(familyId, delParam)
 		if err != nil || taskId == "" {
 			fmt.Println("删除网盘文件或目录失败", ent.Path, err)
 		} else {

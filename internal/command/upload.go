@@ -556,11 +556,7 @@ func RunRapidUpload(familyId int64, isOverwrite bool, panFilePath string, md5Str
 
 			var taskId string
 			var err *apierror.ApiError
-			if familyId > 0 {
-				taskId, err = panClient.AppCreateBatchTask(familyId, delParam)
-			} else {
-				taskId, err = panClient.CreateBatchTask(delParam)
-			}
+			taskId, err = panClient.AppCreateBatchTask(familyId, delParam)
 
 			if err != nil || taskId == "" {
 				fmt.Println("无法删除文件，请稍后重试")

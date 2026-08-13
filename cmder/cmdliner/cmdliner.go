@@ -53,6 +53,9 @@ func (pl *CmdLiner) Pause() error {
 	pl.paused = true
 	pl.DoWriteHistory()
 
+	if pl.tmode == nil {
+		return nil
+	}
 	return pl.tmode.ApplyMode()
 }
 
@@ -64,6 +67,9 @@ func (pl *CmdLiner) Resume() error {
 
 	pl.paused = false
 
+	if pl.lmode == nil {
+		return nil
+	}
 	return pl.lmode.ApplyMode()
 }
 

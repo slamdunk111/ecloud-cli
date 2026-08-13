@@ -103,7 +103,7 @@ func delFamilyCloudFiles(familyId int64, paths ...string) {
 
 	// check task
 	time.Sleep(time.Duration(200) * time.Millisecond)
-	taskRes, err := activeUser.PanClient().AppCheckBatchTask(cloudpan.BatchTaskTypeDelete, taskId)
+	taskRes, err := activeUser.PanClient().AppCheckBatchTask(familyId, cloudpan.BatchTaskTypeDelete, taskId)
 	if err != nil || taskRes.TaskStatus != cloudpan.BatchTaskStatusOk {
 		fmt.Println("无法删除文件，请稍后重试")
 		return
@@ -137,7 +137,7 @@ func delPersonCloudFiles(familyId int64, paths ...string) {
 		TaskInfos: *infoList,
 	}
 
-	taskId, err := activeUser.PanClient().CreateBatchTask(delParam)
+	taskId, err := activeUser.PanClient().AppCreateBatchTask(0, delParam)
 	if err != nil {
 		fmt.Println("无法删除文件，请稍后重试")
 		return
@@ -150,7 +150,7 @@ func delPersonCloudFiles(familyId int64, paths ...string) {
 	for checkTime >= 0 {
 		checkTime--
 		time.Sleep(time.Duration(1000) * time.Millisecond)
-		taskRes, err = activeUser.PanClient().CheckBatchTask(cloudpan.BatchTaskTypeDelete, taskId)
+		taskRes, err = activeUser.PanClient().AppCheckBatchTask(familyId, cloudpan.BatchTaskTypeDelete, taskId)
 		if err == nil {
 			if taskRes.TaskStatus == cloudpan.BatchTaskStatusOk {
 				// success
@@ -179,6 +179,9 @@ func delPersonCloudFiles(familyId int64, paths ...string) {
 
 func getBatchTaskInfoList(familyId int64, paths ...string) (*cloudpan.BatchTaskInfoList, *[]string, *[]*cloudpan.AppFileEntity) {
 	activeUser := GetActiveUser()
+	if activeUser == nil || activeUser.PanClient() == nil {
+		return nil, nil, nil
+	}
 	failedRmPaths := make([]string, 0, len(paths))
 	delFileInfos := make([]*cloudpan.AppFileEntity, 0, len(paths))
 	infoList := cloudpan.BatchTaskInfoList{}
