@@ -18,6 +18,7 @@ import (
 	"github.com/tickstep/library-go/requester"
 	"net/http"
 	"net/url"
+	"strings"
 )
 
 const (
@@ -41,6 +42,21 @@ type (
 )
 
 
+// isSameOrTrustedDomain 判断两个 URL 是否同域或属于可信域列表。
+// 可信域：*.cloud.189.cn、*.189.cn。
+// 同域或可信域返回 true（可复制 auth headers），跨域返回 false（Go 默认剥离）。
+func isSameOrTrustedDomain(original, target *url.URL) bool {
+	if original.Hostname() == target.Hostname() {
+		return true
+	}
+	for _, trusted := range []string{".cloud.189.cn", ".189.cn"} {
+		if strings.HasSuffix(target.Hostname(), trusted) {
+			return true
+		}
+	}
+	return false
+}
+
 func NewPanClient(webToken WebLoginToken, appToken AppLoginToken) *PanClient {
 	client := requester.NewHTTPClient()
 	client.ResetCookiejar()
@@ -54,14 +70,16 @@ func NewPanClient(webToken WebLoginToken, appToken AppLoginToken) *PanClient {
 	})
 
 	// 重定向时保留 auth headers（SessionKey/Signature/Edrive-* 不在 Go 默认安全列表中）。
-	// 189 CDN 上传路径会 302 重定向，若不保留会导致认证失败。
+	// 仅同域/可信域（*.cloud.189.cn, *.189.cn）重定向时复制，跨域重定向保持 Go 默认剥离。
 	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) > 0 {
 			original := via[0]
-			for key, vals := range original.Header {
-				if req.Header.Get(key) == "" {
-					for _, v := range vals {
-						req.Header.Add(key, v)
+			if isSameOrTrustedDomain(original.URL, req.URL) {
+				for key, vals := range original.Header {
+					if req.Header.Get(key) == "" {
+						for _, v := range vals {
+							req.Header.Add(key, v)
+						}
 					}
 				}
 			}
