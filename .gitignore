@@ -3,6 +3,7 @@
 *.dll
 *.so
 *.dylib
+bin/
 cloudpan189-go
 cloudpan189-go.exe
 cmd/AndroidNDKBuild/AndroidNDKBuild
