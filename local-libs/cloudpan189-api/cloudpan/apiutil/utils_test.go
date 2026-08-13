@@ -61,7 +61,7 @@ func TestSignatureOfHmac(t *testing.T) {
 		"https://api.cloud.189.cn/getUserInfo.action?clientType=TELEPC&version=6.2.3.0&channelId=web_cloud.189.cn&rand=22722_1943588875",
 		"Mon, 06 Jul 2020 14:23:47 GMT")
 	fmt.Println(r)
-	assert.Equal(t, "c37b31af82eb77cc56a20a3d376da98de96b7749", r)
+	assert.Equal(t, "C37B31AF82EB77CC56A20A3D376DA98DE96B7749", r)
 }
 
 func TestRand(t *testing.T) {
