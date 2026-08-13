@@ -62,10 +62,12 @@ TEST_EXIT=$?
 # call real cloud APIs and are fragile in CI (network/credential dependent).
 SUB_TEST_OUT="$WS/go_test_sub_output.txt"
 if [ -d "$SUB_MODULE" ]; then
+    cd "$SUB_MODULE" || { echo "FAIL: cd $SUB_MODULE"; exit 1; }
     go test -v -json -cover -coverprofile="$SUB_COVER" \
         -run "^TestXmlParse$|^TestB64toHex$|^TestNoCache$|^TestTimestampe$|^TestSignatureOfMd5$|^TestRand$|^TestDateOfGmtStr$" \
         ./... > "$SUB_TEST_OUT" 2>&1
     SUB_EXIT=$?
+    cd "$CI_REPO_DIR" || { echo "FAIL: cd $CI_REPO_DIR after sub-module"; exit 1; }
     if [ "$SUB_EXIT" -ne 0 ]; then
         TEST_EXIT=1
         echo "SUB_MODULE: tests failed (exit=$SUB_EXIT)"
