@@ -153,9 +153,10 @@ func resolvePhone(c *cli.Context) string {
 // CmdPcLogin PC 模式登录：登录并缓存 token 到 ~/.cloud189/pc_token_cache.json
 func CmdPcLogin() cli.Command {
 	return cli.Command{
-		Name:  "pc-login",
-		Usage: "PC 模式登录（AppLogin + token 缓存）",
-		Description: `登录天翼云盘 PC 模式，登录后自动缓存 token 到 ~/.cloud189/pc_token_cache.json。
+		Name:    "pc-login",
+		Aliases: []string{"login"},
+		Usage:   "PC 模式登录（AppLogin + token 缓存）",
+		Description: `PC 模式登录（别名: login）。登录后自动缓存 token 到 ~/.cloud189/pc_token_cache.json。
 后续 pc-ls/pc-mv/pc-rm/pc-mkdir 命令优先读缓存，token 过期前自动续期。
 
 示例:
