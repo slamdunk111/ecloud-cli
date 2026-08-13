@@ -698,4 +698,4 @@ go env GOPATH    # 依赖包目录
 # 鸣谢
 本项目大量借鉴了以下相关项目的功能&成果   
 > [iikira/BaiduPCS-Go](https://github.com/iikira/BaiduPCS-Go)   
-> [Aruelius/cloud189](https://github.com/Aruelius/cloud189)   
+> [Aruelius/cloud189](https://github.com/Aruelius/cloud189)
