@@ -1,60 +1,76 @@
 # 关于
 天翼云盘CLI，基于GO语言实现。仿 Linux shell 文件处理命令的天翼云盘命令行客户端。
 
-**本仓库为修复版，解决了天翼云盘API变更导致的登录失败问题。**
+**本仓库为修复版（cloudpan189-go-revive），解决了天翼云盘API变更导致的登录失败问题，并全面重构了 PC 模式登录与操作体系。**
 
-## 修复说明
+## 修复与改进说明
 
-原版 `cloudpan189-go` 因天翼云盘登录API格式变更，正则表达式无法匹配新页面，导致登录时出现 `panic: runtime error: index out of range` 错误。
+### 原版问题
+原版 `cloudpan189-go` 因天翼云盘登录API格式变更，正则表达式无法匹配新页面，导致登录时出现 `panic: runtime error: index out of range` 错误。旧 web 登录路径（`COOKIE_LOGIN_USER` cookie）已死，走 web 协议的 `login`/`logout`/`who`/`family`/`su` 等命令全部失效。
 
-**本次修复内容：**
-1. 修复 `app_login.go` 正则表达式，适配新登录页面格式
-2. 添加安全检查，防止正则匹配失败时程序崩溃
-3. 支持AppToken模式，绕过SessionKey IP绑定限制
-4. 添加 `local-libs/cloudpan189-api` 本地修复库
-5. 新增 `pc-login` 命令作为标准 PC 端登录入口（不持久化，替代已删除的 `login` 命令）
+### 本仓库修复与改进
+1. **修复 `AppLogin` 正则表达式**，适配新登录页面格式，添加安全检查防止崩溃
+2. **支持 AppToken 模式**（SessionKey/SessionSecret），绕过 SessionKey IP 绑定限制
+3. **新增 PC 模式登录体系**：`pc-login`（别名 `login`）作为唯一登录入口，基于 `cloudpan.AppLogin` + token 缓存
+4. **PC token 缓存机制**：登录后 token 自动缓存到 `~/.cloud189/pc_token_cache.json`，支持过期自动续期
+5. **Stale session 检测与 fallback**：`GetActiveUser`/`GetActivePanClient` 检测 session 过期后自动走 PC cache fallback，避免 nil crash
+6. **BUG 修复**（5 个来自 NAS 真实测试 + 系统性同类模式清除）：
+   - BUG-2: `AppCreateBatchTask` 硬编码 FamilySessionKey → 新增 `batchTaskSessionKeys(familyId)` helper 按 familyId 区分
+   - BUG-3: `SharePrivate` 空列表 panic → 访问 `ShareLinkList[0]` 前检查 `len == 0`
+   - BUG-1: quota 显示"登录超时" → 捕获 `ApiCodeTokenExpiredCode`，输出 PC-mode 友好提示
+   - BUG-4: pipe 输入 crash → `Pause()`/`Resume()` nil 保护
+   - BUG-5: nil pointer 风险 → `getBatchTaskInfoList` nil guard
+   - **系统性清除**：upload.go / backup.go / import_file.go / upload_task_unit.go / cp_mv.go 五文件统一替换为 `AppCreateBatchTask`
+   - `AppCreateBatchTask` 扩展支持 COPY/MOVE 类型
+7. **测试体系重建**：
+   - HTTP 协议级测试（7 个 httptest server 用例，验证请求 header/body）
+   - 单元测试（9 个，batch_task_session_keys + app_batch_task + share）
+   - 调用契约测试（4 个，rm/cp/mv/upload_task_unit/backup/import_file 的调用契约）
+   - E2E 测试骨架（4 个 skip-if-no-creds，NAS 上可跑）
+   - stale session fallback 测试、pc-login display 测试、upload XML error handling 测试
+8. **旧登录命令彻底移除**：`login`/`logout`/`loglist`/`who`/`family`/`su` 已移除（功能由 `pc-login` + PC 命令取代）
 
-**测试验证：** 登录功能正常，文件列表显示正常。
+## PC 模式登录与操作体系
 
-## PC 模式（Plan C Rev 3，2026-08-02 落地）
+### 登录：`pc-login`（别名 `login`）
 
-由于 web 端登录 API（`COOKIE_LOGIN_USER` cookie）路径已死，普通 `login` 命令走 web 协议会进入 stub 模式（`UID=1, AppUser`，导致 `who` / `quota` / `rm` 等命令失灵）。**旧登录命令（`login`/`logout`/`loglist`/`su`/`who`/`family`）已彻底移除**。**本仓库新增 5 个 PC 端专用子命令**，完全绕过 `SetupUserByCookie`，每条命令自己调 `cloudpan.AppLogin` 拿 sessionKey 调 PC 端协议：
+`pc-login` 是唯一登录入口（旧 web 登录命令已彻底移除）。登录成功后 token 自动缓存到 `~/.cloud189/pc_token_cache.json`，后续所有 PC 命令优先读缓存，token 过期前自动续期。`GetActiveUser`/`GetActivePanClient` 内置 stale session 检测，缓存失效时自动重新登录，不会 nil crash。
+
+```shell
+# 方式一：命令行传密码
+cloudpan189-go pc-login -u=138xxxxxx12 -p=your_password
+
+# 方式二：密码文件
+cloudpan189-go pc-login -u=138xxxxxx12 --password-file=/path/to/pass
+
+# 方式三：环境变量（推荐，不暴露密码在进程参数中）
+export CLOUD189_USERNAME=138xxxxxx12
+export CLOUD189_PASSWORD=your_password
+cloudpan189-go pc-login
+
+# 前向兼容：login 是 pc-login 的别名，以下等价
+cloudpan189-go login -u=138xxxxxx12 -p=your_password
+```
+
+凭证优先级：`--password` > `CLOUD189_PASSWORD` > `--password-file`（取第一行）
+
+登录成功后输出账号名和 token 缓存路径。使用 `--info` 查看缓存状态（含过期倒计时），`--clear` 清除指定账号的缓存。
+
+**注意**：`quota` 命令在 PC 模式下会显示"PC-mode 不支持 quota 查询（需要 Web cookie），请使用 Web 端登录查看配额"——这是预期行为（GetUserInfo 需要 SSO cookie，PC session 没有）。
+
+### PC 命令列表
 
 | 命令 | 用法 | 行为 |
 |---|---|---|
-| `pc-login` | `-u <user> -p <pass>` 或 `--password-file` | AppLogin 临时登录，验证连接，不写 `~/.cloud189/` |
-| `pc-ls <path>` | `/` 列根，`/<sub>` 列子 | 临时登录，TSV 格式输出，不写 `~/.cloud189/` |
+| `pc-login` / `login` | `-u <user> -p <pass>` 或 `--password-file` | AppLogin + token 缓存，过期自动续期 |
+| `pc-ls <path>` | `/` 列根，`/<sub>` 列子 | 临时登录，TSV 格式输出 |
 | `pc-mv <src> <dest> --yes` | 移动文件/文件夹 | 移后 `listFiles(dest)` 双重断言 + 失败回滚 |
-| `pc-rm <file_id> --yes` | 删除 | 删后 `listFiles(parent)` 断言 + 警告"不可逆" |
+| `pc-rm <file_id> --yes` | 删除 | 删后 `listFiles(parent)` 断言 + 警告"不可逆"（删除后文件进回收站 24h） |
 | `pc-mkdir <parent> <name>` | 创建子目录 | 仅 E2E 用 |
 
-**凭证源**（优先级由高到低）：`-u/-p` flag → `CLOUD189_USERNAME`/`CLOUD189_PASSWORD` 环境变量 → `--password-file <path>` 文件。**推荐用 env**，避免密码进 shell 历史与 `ps`。
+**不写 `~/.cloud189/`**（pc-ls/pc-mv/pc-rm/pc-mkdir 每次临时登录）；**写 `~/.cloud189/`**（pc-login 持久化 token 缓存）。
 
-**关键示例**：
-```bash
-export CLOUD189_USERNAME="138xxxxxx12"
-export CLOUD189_PASSWORD='your_password'
-
-# 列根目录
-./cloudpan189-go pc-ls /
-# 0   同步盘   /
-# -12 我的图片 /
-# -14 我的音乐 /
-# ...
-
-# 移动（带 --yes 强制门禁；非 TTY + 无 --yes → 立即 error 不阻塞）
-./cloudpan189-go pc-mv -u "$CLOUD189_USERNAME" -p "$CLOUD189_PASSWORD" \
-    <src_id> <dest_id> --yes
-
-# 删除（删除后文件进回收站 24h）
-./cloudpan189-go pc-rm -u "$CLOUD189_USERNAME" -p "$CLOUD189_PASSWORD" \
-    <file_id> --yes
-```
-
-**不写 `~/.cloud189/`**：每次命令重新 AppLogin，不复用磁盘 token。验证：`ls ~/.cloud189/` → "目录不存在"。
-
-**完整验证报告**：[docs/pc-cli-verification-2026-08-03.md](docs/pc-cli-verification-2026-08-03.md)
-（含离线 28 个 PASS + 真实账号 5 步 E2E + 7 个 commit 链）
+**交互式 CLI 下的 PC 命令**：进入交互模式后，所有 PC 命令（pc-ls/pc-mv/pc-rm 等）会先读 `pc_token_cache.json`，命中有效缓存则直接使用，无需每次重新登录。
 
 # 特色
 1. 多平台支持, 支持 Windows, macOS, linux, android, iOS等
@@ -397,14 +413,15 @@ cloudpan189-go > help
 
 ### 登录
 
-使用 `pc-login` 命令登录天翼云盘 PC 模式。登录成功后 token 自动缓存到 `~/.cloud189/pc_token_cache.json`，后续 PC 命令（pc-ls/pc-mv/pc-rm/pc-mkdir）优先读缓存，token 过期前自动续期。
+使用 `pc-login`（或别名 `login`）登录天翼云盘 PC 模式。登录成功后 token 自动缓存到 `~/.cloud189/pc_token_cache.json`，支持 token 过期自动续期。`GetActiveUser` 内置 stale session 检测，缓存失效时自动重新登录，不会 nil crash。
 
 ```shell
-# 方式一：命令行传密码
+# 方式一：命令行传密码（pc-login 或 login 均可）
 cloudpan189-go pc-login -u=138xxxxxx12 -p=your_password
+cloudpan189-go login  -u=138xxxxxx12 -p=your_password    # 等价
 
 # 方式二：密码文件
-cloudpan189-go pc-login -u=138xxxxxx12 --password-file=/path/to/pass
+cloudpan189-go pc-login --password-file=/path/to/pass
 
 # 方式三：环境变量（推荐，不暴露密码在进程参数中）
 export CLOUD189_USERNAME=138xxxxxx12
@@ -414,7 +431,11 @@ cloudpan189-go pc-login
 
 凭证优先级：`--password` > `CLOUD189_PASSWORD` > `--password-file`（取第一行）
 
-登录成功后输出账号名和 token 缓存路径。使用 `--info` 查看缓存状态，`--clear` 清除指定账号的缓存。
+登录成功后输出账号名和 token 缓存路径。使用 `--info` 查看缓存状态（含过期倒计时），`--clear` 清除指定账号的缓存。
+
+**注意**：`quota` 命令在 PC 模式下会显示"PC-mode 不支持 quota 查询（需要 Web cookie），请使用 Web 端登录查看配额"——这是预期行为（GetUserInfo 需要 SSO cookie，PC session 没有）。如需查看配额，请使用 Web 端登录。
+
+**已移除的命令**：旧版 web 登录命令 `login`（非别名）、`logout`、`who`、`loglist`、`family`、`su` 已彻底移除。所有账号操作通过 `pc-login` + PC 命令完成。
 
 ### 查看文件列表
 ```shell
@@ -496,7 +517,83 @@ cloudpan189-go:/ tickstep$
 ```
 
 ## 更多命令
-更多更详细的命令请查看手册：[命令手册](docs/manual.md)。
+
+### 命令列表
+
+```
+   天翼云盘:
+     backup           备份文件或目录
+     cd               切换工作目录
+     cp               拷贝文件/目录
+     download, d      下载文件/目录
+     export           导出文件/目录元数据
+     import           导入文件
+     ls, l, ll        列出目录
+     mkdir            创建目录
+     mv               移动文件/目录
+     pwd              输出工作目录
+     rapidupload, ru  手动秒传文件
+     rename           重命名文件
+     rm               删除文件/目录
+     share            分享文件/目录
+     upload, u        上传文件/目录
+     xcp              转存拷贝文件/目录
+
+   天翼云盘账号:
+     pc-login, login  PC 模式登录（AppLogin + token 缓存）
+     quota            获取配额（PC 模式下提示不支持）
+
+   配置:
+     config           显示和修改程序配置项
+
+   PC 模式（无缓存直接登录）:
+     pc-ls            [PC] 列目录
+     pc-mv            [PC] 移动文件/文件夹（--yes 强制门禁）
+     pc-rm            [PC] 删除文件/文件夹（--yes 强制门禁）
+     pc-mkdir         [PC] 创建子目录
+```
+
+### 交互式 CLI
+
+不带参数运行进入交互模式：
+```shell
+./cloudpan189-go
+cloudpan189-go > 
+```
+
+登录后前缀变为 `cloudpan189-go:<工作目录> <用户昵称>$ `。方向键上下切换历史命令，Ctrl+A/E 跳转首/尾。
+
+**注意**：交互模式下 `pc-login` / `login` 登录后，所有常规命令（ls/cp/mv/rm/upload 等）自动使用 PC session，无需再走 web 登录路径。
+
+### 已知修复的 Bug
+
+| Bug | 说明 | 修复 |
+|-----|------|------|
+| rm 删除失败（个人云） | AppCreateBatchTask 硬编码 FamilySessionKey | batchTaskSessionKeys(familyId) helper |
+| share s panic | ShareLinkList 空列表访问 [0] | len 检查 |
+| quota 登录超时 | GetUserInfo 需要 SSO cookie | 捕获 ApiCodeTokenExpiredCode，友好降级 |
+| pipe 输入 crash | CmdLiner Pause/Resume nil | nil guard |
+| nil pointer 风险 | getBatchTaskInfoList 无 nil guard | nil check |
+
+详见质量报告：[docs/quality-report-2026-08-13.md](docs/quality-report-2026-08-13.md)
+
+### 测试
+
+```bash
+# 全量测试
+go test ./...
+
+# 协议级测试（验证 SessionKey header 选择）
+go test -v -run TestAppCreateBatchTask_HTTP ./local-libs/cloudpan189-api/cloudpan/
+
+# E2E 测试（需要 CLOUD189_USERNAME/PASSWORD 环境变量）
+export CLOUD189_USERNAME=138xxxxxx12
+export CLOUD189_PASSWORD=your_password
+go test -v -run TestE2E ./internal/command/
+
+# Race detector
+go test -race ./internal/...
+```
 
 # 常见问题
 ## 1 如何开启Debug调试日志
@@ -582,7 +679,21 @@ go env GOPATH    # 依赖包目录
 # 交流反馈
 - 原版仓库: [tickstep/cloudpan189-go](https://github.com/tickstep/cloudpan189-go)
 - 本修复版仓库: [nawenyu139/cloudpan189-go-revive](https://gitcode.com/nawenyu139/cloudpan189-go-revive)
+- 质量改进报告: [cloudpan189-go-revive_质量改进实施总结与质量报告](https://gitcode.com/nawenyu139/cloudpan189-go-revive)
 - 提交issue: [原版issues页面](https://github.com/tickstep/cloudpan189-go/issues)
+
+# 版本历史
+
+## v0.1.3+revive (2026-08-13)
+- `login` 命令恢复为 `pc-login` 的别名（前向兼容）
+- BUG-1~5 修复 + 系统性同类模式清除（5 文件）
+- `AppCreateBatchTask` 扩展支持 COPY/MOVE
+- HTTP 协议级测试 7 + 单元测试 9 + 调用契约测试 4 + E2E 骨架 4
+- PC token 缓存 + stale session fallback
+- 旧 web 登录命令彻底移除
+
+## v0.1.3 (原版)
+- 原版功能
 
 # 鸣谢
 本项目大量借鉴了以下相关项目的功能&成果   
