@@ -1,0 +1,27 @@
+# Integration Test Allowlist — cloudpan189-go-revive CI
+#
+# Only the test names listed below are safe to run in CI from the
+# local-libs/cloudpan189-api sub-module.  All other tests in that module
+# call real cloud APIs (network + credential dependent) and must be
+# excluded from automated CI.
+#
+# Rationale per entry:
+#   TestXmlParse       — XML response parsing (pure logic, no network)
+#   TestB64toHex       — base64→hex conversion (pure logic)
+#   TestNoCache        — cache-miss behavior (in-memory, no network)
+#   TestTimestampe     — timestamp formatting (pure logic)
+#   TestSignatureOfMd5 — MD5 signature generation (pure logic)
+#   TestRand           — random token generation (pure logic)
+#   TestDateOfGmtStr   — GMT date string formatting (pure logic)
+#
+# Usage in ci_go.sh:
+#   -run "$(grep -v '^#' ci/integration_test_allowlist.txt | paste -sd'|' -)"
+#   → ^TestXmlParse$|^TestB64toHex$|...
+
+TestXmlParse
+TestB64toHex
+TestNoCache
+TestTimestampe
+TestSignatureOfMd5
+TestRand
+TestDateOfGmtStr

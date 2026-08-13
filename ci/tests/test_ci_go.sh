@@ -48,4 +48,18 @@ assert_eq "$result" "0.0" "zero coverage → 0.0%"
 result=$(parse_coverage_pct "$FIXTURES/cobertura_empty.xml")
 assert_eq "$result" "N/A" "empty file → N/A"
 
-echo "=== All 7 fixture tests passed ==="
+# ── Test 8: allowlist file → valid -run regex ──
+# ci/integration_test_allowlist.txt lists 7 pure-unit test names
+ALLOWLIST="$LIB_DIR/integration_test_allowlist.txt"
+if [ ! -f "$ALLOWLIST" ]; then
+    echo "FAIL: allowlist file missing: $ALLOWLIST"
+    exit 1
+fi
+# Count non-comment non-empty lines → must be 7
+count=$(grep -cvE '^\s*(#|$)' "$ALLOWLIST")
+assert_eq "$count" "7" "allowlist has 7 test entries"
+# Build regex and verify anchored alternation pattern
+regex=$(grep -vE '^\s*(#|$)' "$ALLOWLIST" | paste -sd'|' -)
+assert_eq "$regex" "TestXmlParse|TestB64toHex|TestNoCache|TestTimestampe|TestSignatureOfMd5|TestRand|TestDateOfGmtStr" "allowlist regex alternation"
+
+echo "=== All 8 fixture tests passed ==="

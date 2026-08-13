@@ -26,6 +26,7 @@ gopath/
 .DS_Store
 *.proc
 *.txt
+!ci/integration_test_allowlist.txt
 *.log
 *.gz
 captcha.png

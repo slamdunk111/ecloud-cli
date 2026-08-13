@@ -57,14 +57,16 @@ go test -v -json -cover -coverprofile="$COVER_PROFILE" ./... > "$TEST_OUT" 2>&1
 TEST_EXIT=$?
 
 # 2b: Sub-module (github.com/tickstep/cloudpan189-api) — independent go.mod
-# Only TestXmlParse is a pure unit test (no network); integration tests
-# (TestAppLogin/TestLogin/TestGetCaptchaImage/TestGetSessionByAccessToken)
-# call real cloud APIs and are fragile in CI (network/credential dependent).
+# Only tests listed in ci/integration_test_allowlist.txt are pure unit tests
+# (no network). All others call real cloud APIs and are excluded from CI.
+# Build anchored alternation regex: ^(TestA|TestB|...)$
+ALLOWLIST="$CI_REPO_DIR/ci/integration_test_allowlist.txt"
+RUN_REGEX="^($(grep -vE '^\s*(#|$)' "$ALLOWLIST" | paste -sd'|' -))$"
 SUB_TEST_OUT="$WS/go_test_sub_output.txt"
 if [ -d "$SUB_MODULE" ]; then
     cd "$SUB_MODULE" || { echo "FAIL: cd $SUB_MODULE"; exit 1; }
     go test -v -json -cover -coverprofile="$SUB_COVER" \
-        -run "^TestXmlParse$|^TestB64toHex$|^TestNoCache$|^TestTimestampe$|^TestSignatureOfMd5$|^TestRand$|^TestDateOfGmtStr$" \
+        -run "$RUN_REGEX" \
         ./... > "$SUB_TEST_OUT" 2>&1
     SUB_EXIT=$?
     cd "$CI_REPO_DIR" || { echo "FAIL: cd $CI_REPO_DIR after sub-module"; exit 1; }
