@@ -119,21 +119,30 @@ doLoginAct:
 	return u, nil
 }
 
-// NewPanUserFromPC 从 PC login 结果构建 PanUser（不依赖 cookie-based WebToken）。
+// NewPanUserFromPC 从 PC login 结果构建 PanUser（不依赖 cookie-based WebToken)。
 // 用于 PC-mode fallback：当 ActiveUser() 返回 nil 时，从 PC token 缓存构建临时 PanUser。
+// userInfo 为 nil 时返回最小可用 PanUser（UID=0, Nickname="PCUser"）。
 func NewPanUserFromPC(pc *cloudpan.PanClient, userInfo *cloudpan.UserInfo) *PanUser {
+	uid := uint64(0)
+	accountName := ""
+	nickname := "PCUser"
+	if userInfo != nil {
+		uid = userInfo.UserId
+		accountName = userInfo.UserAccount
+		nickname = userInfo.Nickname
+		if nickname == "" {
+			nickname = userInfo.UserAccount
+		}
+	}
 	u := &PanUser{
-		UID:         userInfo.UserId,
-		AccountName: userInfo.UserAccount,
-		Nickname:    userInfo.Nickname,
+		UID:         uid,
+		AccountName: accountName,
+		Nickname:    nickname,
 		Workdir:     "/",
 		WorkdirFileEntity:       *cloudpan.NewAppFileEntityForRootDir(),
 		FamilyWorkdir:           "/",
 		FamilyWorkdirFileEntity: *cloudpan.NewAppFileEntityForRootDir(),
 		panClient:               pc,
-	}
-	if userInfo.Nickname == "" {
-		u.Nickname = userInfo.UserAccount
 	}
 	return u
 }

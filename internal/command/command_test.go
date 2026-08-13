@@ -303,3 +303,53 @@ func containsStr(s, sub string) bool {
 	}
 	return false
 }
+
+// alwaysInvalidSessionServer 对所有 GetUserInfo 请求返回 InvalidSessionKey
+// （模拟 PC login 成功后但 SSO cookie 不可用的场景）
+func alwaysInvalidSessionServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/open/user/getUserInfoForPortal.action" {
+			w.Header().Set("Content-Type", "application/json;charset=UTF-8")
+			resp := apierror.ErrorResp{ErrorCode: "InvalidSessionKey"}
+			body, _ := json.Marshal(resp)
+			w.Write(body)
+			return
+		}
+		http.Error(w, "unexpected: "+r.URL.Path, http.StatusNotFound)
+	}))
+}
+
+// TestGetActiveUser_PCFallback_GetUserInfoFail_ReturnsMinimalPanUser 验证：
+// loginPC(nil) 成功（PC cache 命中），但 pc.GetUserInfo() 失败（SSO cookie 缺失）
+// → GetActiveUser() 应返回最小可用 PanUser（UID=0, Nickname="PCUser"），而非 nil
+func TestGetActiveUser_PCFallback_GetUserInfoFail_ReturnsMinimalPanUser(t *testing.T) {
+	srv := alwaysInvalidSessionServer(t)
+	defer srv.Close()
+
+	origAPI := cloudpan.API_URL
+	origWEB := cloudpan.WEB_URL
+	cloudpan.API_URL = srv.URL
+	cloudpan.WEB_URL = srv.URL
+	t.Cleanup(func() {
+		cloudpan.API_URL = origAPI
+		cloudpan.WEB_URL = origWEB
+	})
+
+	setupPCCache(t)
+	// 不设置 ActiveUser → GetActiveUser 直接走 loginPC(nil) fallback
+
+	user := GetActiveUser()
+	if user == nil {
+		t.Fatal("GetActiveUser() loginPC 成功 + GetUserInfo 失败应返回最小 PanUser，got nil")
+	}
+	if user.PanClient() == nil {
+		t.Error("GetActiveUser() PanClient 不应为 nil")
+	}
+	if user.Nickname != "PCUser" {
+		t.Errorf("GetActiveUser() Nickname = %q, want PCUser", user.Nickname)
+	}
+	if user.UID != 0 {
+		t.Errorf("GetActiveUser() UID = %d, want 0 (unknown)", user.UID)
+	}
+}

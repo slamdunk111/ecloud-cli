@@ -89,7 +89,10 @@ func GetActiveUser() *config.PanUser {
 	}
 	userInfo, apiErr := pc.GetUserInfo()
 	if apiErr != nil {
-		return nil
+		// GetUserInfo 需要 SSO cookie（RefreshCookieToken 可能返回空），
+		// 但 PanClient 本身有 valid SessionKey，可以执行 API 操作。
+		// NewPanUserFromPC(pc, nil) 构造最小可用 PanUser 避免 nil pointer crash。
+		return config.NewPanUserFromPC(pc, nil)
 	}
 	return config.NewPanUserFromPC(pc, userInfo)
 }
