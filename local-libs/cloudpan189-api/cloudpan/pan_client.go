@@ -57,21 +57,10 @@ func isSameOrTrustedDomain(original, target *url.URL) bool {
 	return false
 }
 
-func NewPanClient(webToken WebLoginToken, appToken AppLoginToken) *PanClient {
-	client := requester.NewHTTPClient()
-	client.ResetCookiejar()
-	client.Jar.SetCookies(cloudpanDomainUrl, []*http.Cookie{
-		&http.Cookie{
-			Name:   "COOKIE_LOGIN_USER",
-			Value:  webToken.CookieLoginUser,
-			Domain: "cloud.189.cn",
-			Path: "/",
-		},
-	})
-
-	// 重定向时保留 auth headers（SessionKey/Signature/Edrive-* 不在 Go 默认安全列表中）。
-	// 仅同域/可信域（*.cloud.189.cn, *.189.cn）重定向时复制，跨域重定向保持 Go 默认剥离。
-	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+// makeCheckRedirect 返回 CheckRedirect 函数，在重定向时保留 auth headers。
+// 仅同域/可信域（*.cloud.189.cn, *.189.cn）重定向时复制，跨域保持 Go 默认剥离。
+func makeCheckRedirect() func(req *http.Request, via []*http.Request) error {
+	return func(req *http.Request, via []*http.Request) error {
 		if len(via) > 0 {
 			original := via[0]
 			if isSameOrTrustedDomain(original.URL, req.URL) {
@@ -86,12 +75,37 @@ func NewPanClient(webToken WebLoginToken, appToken AppLoginToken) *PanClient {
 		}
 		return nil
 	}
+}
+
+func NewPanClient(webToken WebLoginToken, appToken AppLoginToken) *PanClient {
+	client := requester.NewHTTPClient()
+	client.ResetCookiejar()
+	client.Jar.SetCookies(cloudpanDomainUrl, []*http.Cookie{
+		&http.Cookie{
+			Name:   "COOKIE_LOGIN_USER",
+			Value:  webToken.CookieLoginUser,
+			Domain: "cloud.189.cn",
+			Path: "/",
+		},
+	})
+
+	// 重定向时保留 auth headers（SessionKey/Signature/Edrive-* 不在 Go 默认安全列表中）。
+	client.CheckRedirect = makeCheckRedirect()
 
 	return &PanClient{
 		client: client,
 		webToken: webToken,
 		appToken: appToken,
 	}
+}
+
+// batchTaskSessionKeys 根据 familyId 返回对应的 sessionKey 和 sessionSecret。
+// 个人云 (familyId=0) 使用 SessionKey/SessionSecret，家庭云 (familyId>0) 使用 FamilySessionKey/FamilySessionSecret。
+func (p *PanClient) batchTaskSessionKeys(familyId int64) (sessionKey, sessionSecret string) {
+	if familyId > 0 {
+		return p.appToken.FamilySessionKey, p.appToken.FamilySessionSecret
+	}
+	return p.appToken.SessionKey, p.appToken.SessionSecret
 }
 
 // SetCookieForTest 为测试注入 cookie（将 httptest server 的 cookie 加入 PanClient 的 cookie jar）。

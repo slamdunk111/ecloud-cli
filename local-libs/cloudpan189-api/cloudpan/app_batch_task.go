@@ -45,8 +45,7 @@ func (p *PanClient) AppCreateBatchTask(familyId int64, param *BatchTaskParam) (t
 	fullUrl := &strings.Builder{}
 
 	fmt.Fprintf(fullUrl, "%s/batch/createBatchTask.action", API_URL)
-	sessionKey := p.appToken.FamilySessionKey
-	sessionSecret := p.appToken.FamilySessionSecret
+	sessionKey, sessionSecret := p.batchTaskSessionKeys(familyId)
 	httpMethod := "POST"
 	dateOfGmt := apiutil.DateOfGmtStr()
 	headers := map[string]string {
@@ -60,12 +59,19 @@ func (p *PanClient) AppCreateBatchTask(familyId int64, param *BatchTaskParam) (t
 	logger.Verboseln("do request url: " + fullUrl.String())
 	taskInfosStr, err := json.Marshal(param.TaskInfos)
 	var postData map[string]string
-	if BatchTaskTypeDelete == param.TypeFlag {
+	switch param.TypeFlag {
+	case BatchTaskTypeDelete:
 		postData = map[string]string {
 			"type": string(param.TypeFlag),
 			"taskInfos": string(taskInfosStr),
 		}
-	} else {
+	case BatchTaskTypeCopy, BatchTaskTypeMove:
+		postData = map[string]string {
+			"type": string(param.TypeFlag),
+			"taskInfos": string(taskInfosStr),
+			"targetFolderId": param.TargetFolderId,
+		}
+	default:
 		return "", apierror.NewFailedApiError("不支持的操作")
 	}
 
@@ -102,11 +108,10 @@ func (p *PanClient) AppCreateBatchTask(familyId int64, param *BatchTaskParam) (t
 }
 
 // AppCheckBatchTask 检测批量任务状态和结果
-func (p *PanClient) AppCheckBatchTask (typeFlag BatchTaskType, taskId string) (result *CheckTaskResult, error *apierror.ApiError) {
+func (p *PanClient) AppCheckBatchTask(familyId int64, typeFlag BatchTaskType, taskId string) (result *CheckTaskResult, error *apierror.ApiError) {
 	fullUrl := &strings.Builder{}
 	fmt.Fprintf(fullUrl, "%s/batch/checkBatchTask.action", API_URL)
-	sessionKey := p.appToken.FamilySessionKey
-	sessionSecret := p.appToken.FamilySessionSecret
+	sessionKey, sessionSecret := p.batchTaskSessionKeys(familyId)
 	httpMethod := "POST"
 	dateOfGmt := apiutil.DateOfGmtStr()
 	headers := map[string]string {

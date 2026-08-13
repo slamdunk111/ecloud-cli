@@ -204,6 +204,9 @@ func (p *PanClient) SharePrivate(fileId string, expiredTime ShareExpiredTime) (*
 		logger.Verboseln("SharePrivate response failed")
 		return nil, apierror.NewApiErrorWithError(err)
 	}
+	if len(r.ShareLinkList) == 0 {
+		return nil, apierror.NewFailedApiError("分享链接列表为空")
+	}
 	return &PrivateShareResult{
 		AccessCode:    r.ShareLinkList[0].AccessCode,
 		ShortShareUrl: r.ShareLinkList[0].Url,

@@ -64,32 +64,22 @@ func TestIsSameOrTrustedDomain_UntrustedDomain(t *testing.T) {
 
 // ---------- CheckRedirect domain constraint ----------
 
-// checkRedirectForTest mirrors the CheckRedirect logic in NewPanClient.
-func checkRedirectForTest(req *http.Request, via []*http.Request) error {
-	if len(via) > 0 {
-		original := via[0]
-		if isSameOrTrustedDomain(original.URL, req.URL) {
-			for key, vals := range original.Header {
-				if req.Header.Get(key) == "" {
-					for _, v := range vals {
-						req.Header.Add(key, v)
-					}
-				}
-			}
-		}
-	}
-	return nil
+// checkRedirect calls makeCheckRedirect() to produce the CheckRedirect function,
+// then applies it to simulate a redirect. This tests the actual exported function.
+func checkRedirect(origReq, redirectReq *http.Request) error {
+	fn := makeCheckRedirect()
+	return fn(redirectReq, []*http.Request{origReq})
 }
 
 func TestCheckRedirect_SameDomain_CopiesAuthHeaders(t *testing.T) {
-	// Simulate a same-domain redirect by calling checkRedirectForTest directly
+	// Simulate a same-domain redirect by calling makeCheckRedirect() directly
 	origReq, _ := http.NewRequest("GET", "https://api.cloud.189.cn/upload", nil)
 	origReq.Header.Set("SessionKey", "test-session-key")
 	origReq.Header.Set("Signature", "test-signature")
 
 	redirectReq, _ := http.NewRequest("PUT", "https://cdn.cloud.189.cn/redirect", nil)
 
-	err := checkRedirectForTest(redirectReq, []*http.Request{origReq})
+	err := checkRedirect(origReq, redirectReq)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +101,7 @@ func TestCheckRedirect_CrossDomain_DoesNotCopyAuthHeaders(t *testing.T) {
 
 	redirectReq, _ := http.NewRequest("PUT", "https://evil.com/steal", nil)
 
-	err := checkRedirectForTest(redirectReq, []*http.Request{origReq})
+	err := checkRedirect(origReq, redirectReq)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +125,7 @@ func TestCheckRedirect_SameDomain_DoesNotOverwriteExistingHeader(t *testing.T) {
 	redirectReq, _ := http.NewRequest("PUT", "https://api.cloud.189.cn/redirect", nil)
 	redirectReq.Header.Set("SessionKey", "new-key")
 
-	err := checkRedirectForTest(redirectReq, []*http.Request{origReq})
+	err := checkRedirect(origReq, redirectReq)
 	if err != nil {
 		t.Fatal(err)
 	}
