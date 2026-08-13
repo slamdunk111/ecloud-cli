@@ -168,9 +168,7 @@ func (p *PanClient) AppUploadFileData(uploadUrl, uploadFileId, xRequestId string
 		d, _ := ioutil.ReadAll(resp.Body)
 		if err := xml.Unmarshal(d, er); err == nil {
 			if er.Code != "" {
-				if er.Code == "UploadOffsetVerifyFailed" {
-					return apierror.NewApiError(apierror.ApiCodeUploadOffsetVerifyFailed, "上传文件数据偏移值校验失败")
-				}
+				return apierror.NewFailedApiError(er.Message)
 			}
 		}
 	}
@@ -217,8 +215,15 @@ func (p *PanClient) AppUploadFileCommitOverwrite(uploadCommitUrl, uploadFileId, 
 	er := &apierror.AppErrorXmlResp{}
 	if err := xml.Unmarshal(respBody, er); err == nil {
 		if er.Code != "" {
-			if er.Code == "UploadFileStatusVerifyFailed" {
-				return nil, apierror.NewApiError(apierror.ApiCodeUploadFileStatusVerifyFailed, "上传文件校验失败")
+			switch er.Code {
+			case "UploadFileStatusVerifyFailed":
+				return nil, apierror.NewApiError(apierror.ApiCodeUploadFileStatusVerifyFailed, er.Message)
+			case "UploadFileNotFound":
+				return nil, apierror.NewApiError(apierror.ApiCodeUploadFileNotFound, er.Message)
+			case "UploadOffsetVerifyFailed":
+				return nil, apierror.NewApiError(apierror.ApiCodeUploadOffsetVerifyFailed, er.Message)
+			default:
+				return nil, apierror.NewFailedApiError(er.Message)
 			}
 		}
 	}
@@ -252,8 +257,15 @@ func (p *PanClient) AppGetUploadFileStatus(uploadFileId string) (*AppGetUploadFi
 	er := &apierror.AppErrorXmlResp{}
 	if err := xml.Unmarshal(respBody, er); err == nil {
 		if er.Code != "" {
-			if er.Code == "UploadFileNotFound" {
+			switch er.Code {
+			case "UploadFileNotFound":
 				return nil, apierror.NewApiError(apierror.ApiCodeUploadFileNotFound, "服务器上传文件不存在")
+			case "UploadFileStatusVerifyFailed":
+				return nil, apierror.NewApiError(apierror.ApiCodeUploadFileStatusVerifyFailed, er.Message)
+			case "UploadOffsetVerifyFailed":
+				return nil, apierror.NewApiError(apierror.ApiCodeUploadOffsetVerifyFailed, er.Message)
+			default:
+				return nil, apierror.NewFailedApiError(er.Message)
 			}
 		}
 	}
