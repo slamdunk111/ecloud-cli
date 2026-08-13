@@ -53,6 +53,22 @@ func NewPanClient(webToken WebLoginToken, appToken AppLoginToken) *PanClient {
 		},
 	})
 
+	// 重定向时保留 auth headers（SessionKey/Signature/Edrive-* 不在 Go 默认安全列表中）。
+	// 189 CDN 上传路径会 302 重定向，若不保留会导致认证失败。
+	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) > 0 {
+			original := via[0]
+			for key, vals := range original.Header {
+				if req.Header.Get(key) == "" {
+					for _, v := range vals {
+						req.Header.Add(key, v)
+					}
+				}
+			}
+		}
+		return nil
+	}
+
 	return &PanClient{
 		client: client,
 		webToken: webToken,
