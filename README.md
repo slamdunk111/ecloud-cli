@@ -1,5 +1,7 @@
 # 关于
-天翼云盘CLI，基于GO语言实现。仿 Linux shell 文件处理命令的天翼云盘命令行客户端。
+天翼云盘 CLI 客户端（修复版）— 基于 PC-mode 登录体系，支持个人云/家庭云操作、token 缓存自动续期、HTTP 协议级测试守护。
+
+基于 GO 语言实现。仿 Linux shell 文件处理命令的天翼云盘命令行客户端。
 
 **本仓库为修复版（cloudpan189-go-revive），解决了天翼云盘API变更导致的登录失败问题，并全面重构了 PC 模式登录与操作体系。**
 
@@ -16,7 +18,7 @@
 5. **Stale session 检测与 fallback**：`GetActiveUser`/`GetActivePanClient` 检测 session 过期后自动走 PC cache fallback，避免 nil crash
 6. **BUG 修复**（5 个来自 NAS 真实测试 + 系统性同类模式清除）：
    - BUG-2: `AppCreateBatchTask` 硬编码 FamilySessionKey → 新增 `batchTaskSessionKeys(familyId)` helper 按 familyId 区分
-   - BUG-3: `SharePrivate` 空列表 panic → 访问 `ShareLinkList[0]` 前检查 `len == 0`
+   - BUG-3: `SharePrivate` 空列表 panic → API 库层 `cloudpan189-api` 统一空列表保护，command 层 `RunShareList` 安全 range（无 `ShareLinkList[0]` 索引）
    - BUG-1: quota 显示"登录超时" → 捕获 `ApiCodeTokenExpiredCode`，输出 PC-mode 友好提示
    - BUG-4: pipe 输入 crash → `Pause()`/`Resume()` nil 保护
    - BUG-5: nil pointer 风险 → `getBatchTaskInfoList` nil guard
@@ -291,7 +293,10 @@ go build -o cloudpan189-go
 - 如遇到网络问题，请使用国内镜像：`GOPROXY=https://goproxy.cn,direct`
 
 ## 直接下载安装
-可以直接在本仓库 [发布页](https://github.com/tickstep/cloudpan189-go/releases) 下载安装包，解压后使用。
+
+> ⚠️ **重要**：以下链接指向原版 `tickstep/cloudpan189-go` 的发布包，**不含本修复版的 PC-mode 登录与 BUG 修复**。原版编译产物登录会因 API 变更触发 `panic: runtime error: index out of range`。**推荐从源码编译**（见上方"从源码编译"章节）。保留此段仅供架构标签参考。
+
+可以直接在原版仓库 [发布页](https://github.com/tickstep/cloudpan189-go/releases) 下载安装包，解压后使用。
 
 要特别注意安装包的标签，不同的标签对应不同架构的系统，相关版本文件的标签说明如下：
 1. arm / armv5 / armv7 : 适用32位ARM系统
@@ -546,7 +551,7 @@ cloudpan189-go:/ tickstep$
    配置:
      config           显示和修改程序配置项
 
-   PC 模式（无缓存直接登录）:
+   PC 模式（单次执行，交互模式下读 token 缓存）:
      pc-ls            [PC] 列目录
      pc-mv            [PC] 移动文件/文件夹（--yes 强制门禁）
      pc-rm            [PC] 删除文件/文件夹（--yes 强制门禁）
@@ -570,12 +575,12 @@ cloudpan189-go >
 | Bug | 说明 | 修复 |
 |-----|------|------|
 | rm 删除失败（个人云） | AppCreateBatchTask 硬编码 FamilySessionKey | batchTaskSessionKeys(familyId) helper |
-| share s panic | ShareLinkList 空列表访问 [0] | len 检查 |
+| share s panic | `SharePrivate` 返回空列表，command 层仍访问 `ShareLinkList[0]` | API 库层空列表保护 + command 层安全 range（无 `[0]` 索引） |
 | quota 登录超时 | GetUserInfo 需要 SSO cookie | 捕获 ApiCodeTokenExpiredCode，友好降级 |
 | pipe 输入 crash | CmdLiner Pause/Resume nil | nil guard |
 | nil pointer 风险 | getBatchTaskInfoList 无 nil guard | nil check |
 
-详见质量报告：[docs/quality-report-2026-08-13.md](docs/quality-report-2026-08-13.md)
+详见质量报告：[docs/pc-cli-verification-2026-08-03.md](docs/pc-cli-verification-2026-08-03.md)
 
 ### 测试
 
@@ -692,10 +697,128 @@ go env GOPATH    # 依赖包目录
 - PC token 缓存 + stale session fallback
 - 旧 web 登录命令彻底移除
 
+**版本说明**：本修复版基于原版 `v0.1.3` 功能建立，二进制版本号仍继承上游（无独立 release tag）。建议从源码编译以获取 PC-mode 登录与 BUG 修复。仓库 HEAD：
+
+| 标记 | 含义 |
+|------|------|
+| `v0.1.3+revive` | 本修复版功能基线（2026-08-13） |
+| 源码编译 | 始终为最新修复（推荐，见"从源码编译"章节） |
+
 ## v0.1.3 (原版)
 - 原版功能
 
 # 鸣谢
-本项目大量借鉴了以下相关项目的功能&成果   
-> [iikira/BaiduPCS-Go](https://github.com/iikira/BaiduPCS-Go)   
+本项目大量借鉴了以下相关项目的功能&成果
+> [iikira/BaiduPCS-Go](https://github.com/iikira/BaiduPCS-Go)
 > [Aruelius/cloud189](https://github.com/Aruelius/cloud189)
+
+---
+
+<!-- en -->
+
+# About
+CLI client for China Telecom Cloud Drive (revived edition) — PC-mode login system with token caching & auto-refresh, personal/family cloud operations, HTTP protocol-level test protection.
+
+Implemented in Go. A CLI client for Cloud Drive that emulates Linux shell file-management commands.
+
+**This repo is the revived edition (cloudpan189-go-revive). It fixes the login failures caused by Cloud Drive API changes and fully rebuilds the PC-mode login & operations system.**
+
+## Fixes & Improvements
+
+### Original Issues
+The original `cloudpan189-go` could no longer match the new login page format after Cloud Drive changed its login API, causing `panic: runtime error: index out of range`. The old web login path (`COOKIE_LOGIN_USER` cookie) is dead — every command that spoke the web protocol (`login`/`logout`/`who`/`family`/`su`) stopped working.
+
+### Fixes in This Edition
+1. **Fixed the `AppLogin` regex** to match the new login page, with safety guards that prevent the crash
+2. **AppToken mode** (SessionKey/SessionSecret) bypasses the SessionKey IP-binding restriction
+3. **PC-mode login system**: `pc-login` (alias `login`) is the only login entry point, built on `cloudpan.AppLogin` + token cache
+4. **PC token cache**: login caches tokens to `~/.cloud189/pc_token_cache.json` with automatic renewal before expiry
+5. **Stale session detection & fallback**: `GetActiveUser`/`GetActivePanClient` detect expired sessions and fall back to the PC cache, avoiding nil crashes
+6. **Bug fixes** (5 from real NAS testing + systematic clearance of similar patterns):
+   - BUG-2: `AppCreateBatchTask` hardcoded FamilySessionKey → new `batchTaskSessionKeys(familyId)` helper keys by familyId
+   - BUG-3: `SharePrivate` empty-list panic → API-layer guard + safe range (no `ShareLinkList[0]` access)
+   - BUG-1: quota shows "login timeout" → catch `ApiCodeTokenExpiredCode`, print a PC-mode friendly message
+   - BUG-4: pipe-input crash → nil guard on `Pause()`/`Resume()`
+   - BUG-5: nil-pointer risk → nil guard in `getBatchTaskInfoList`
+   - **Systematic cleanup**: upload.go / backup.go / import_file.go / upload_task_unit.go / cp_mv.go all switched to `AppCreateBatchTask`
+   - `AppCreateBatchTask` extended to support COPY/MOVE
+7. **Rebuilt test suite**: 7 HTTP-level httptest cases, 9 unit tests, 4 caller-contract tests, 4 E2E skeletons (skip-if-no-creds), stale-fallback tests, pc-login display tests, upload XML error-handling tests
+8. **Legacy login commands removed**: `login`/`logout`/`loglist`/`who`/`family`/`su` are gone (superseded by `pc-login` + PC commands)
+
+## PC-mode Login & Operations
+
+### Login: `pc-login` (alias `login`)
+
+`pc-login` is the only login entry point (legacy web login commands are removed). After login, tokens are cached to `~/.cloud189/pc_token_cache.json`; all PC commands read the cache first and auto-renew before expiry. `GetActiveUser`/`GetActivePanClient` have built-in stale-session detection and re-login on cache miss — no nil crash.
+
+```shell
+# Option 1: pass password on the command line
+cloudpan189-go pc-login -u=138xxxxxx12 -p=your_password
+
+# Option 2: password file
+cloudpan189-go pc-login -u=138xxxxxx12 --password-file=/path/to/pass
+
+# Option 3: env vars (recommended — keeps password out of process args)
+export CLOUD189_USERNAME=138xxxxxx12
+export CLOUD189_PASSWORD=your_password
+cloudpan189-go pc-login
+
+# Forward-compat alias: login == pc-login
+cloudpan189-go login -u=138xxxxxx12 -p=your_password
+```
+
+Credential priority: `--password` > `CLOUD189_PASSWORD` > `--password-file` (first line).
+
+On success the account name and token cache path are printed. Use `--info` to view cache status (with expiry countdown), `--clear` to clear a specific account's cache.
+
+**Note**: The `quota` command in PC mode prints "PC-mode does not support quota queries (needs Web cookie), please log in via the Web UI" — this is expected (`GetUserInfo` needs an SSO cookie that a PC session lacks).
+
+## Features
+1. Multi-platform: Windows, macOS, Linux, Android, iOS
+2. Multi-account support
+3. Seamless personal-cloud / family-cloud switching
+4. Import/export for fast backup (export) and restore (import) — useful for cross-cloud-drive file migration
+5. [Download](docs/manual.md) multiple files/dirs with resume and parallel per-file downloads
+6. [Upload](docs/manual.md) multiple files/dirs
+
+## Testing
+
+```bash
+# Full test suite
+go test ./...
+
+# Protocol-level (verifies SessionKey header selection)
+go test -v -run TestAppCreateBatchTask_HTTP ./local-libs/cloudpan189-api/cloudpan/
+
+# E2E (needs CLOUD189_USERNAME/PASSWORD env vars)
+export CLOUD189_USERNAME=138xxxxxx12
+export CLOUD189_PASSWORD=your_password
+go test -v -run TestE2E ./internal/command/
+
+# Race detector
+go test -race ./internal/...
+```
+
+## Fixed Bugs (English)
+
+| Bug | Description | Fix |
+|-----|-------------|-----|
+| rm fails (personal cloud) | AppCreateBatchTask hardcoded FamilySessionKey | batchTaskSessionKeys(familyId) helper |
+| share s panic | empty ShareLinkList, command accessed `[0]` | API-layer guard + safe range |
+| quota login timeout | GetUserInfo needs SSO cookie | catch ApiCodeTokenExpiredCode, friendly degrade |
+| pipe-input crash | CmdLiner Pause/Resume nil | nil guard |
+| nil-pointer risk | getBatchTaskInfoList no nil guard | nil check |
+
+## FAQ
+
+### 1. Enabling debug logging
+Set `CLOUD189_VERBOSE=1` and run any cloud command — debug logs appear.
+
+### 2. Cloud Drive login IP-check failure
+Symptom: `InvalidSessionKey ... check ip error`. Cause: SessionKey is bound to the login IP; IPv4/IPv6 switches break it. Solution: this revived edition automatically uses AppToken mode to bypass the IP check. If it still fails, keep the network stable.
+
+### 3. Build dependency download fails
+Symptom: `dial tcp ... connectex: Connection timed out`. Cause: default `proxy.golang.org` is unreachable in some regions. Solution: `export GOPROXY="https://goproxy.cn,direct"`.
+
+---
+English version translated from the Chinese README above. For detail beyond the summary here, refer to the corresponding Chinese sections.
