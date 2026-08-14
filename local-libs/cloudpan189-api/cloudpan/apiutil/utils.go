@@ -91,7 +91,7 @@ func B64toHex(b64str string) (hexstr string) {
 
 func noCache() string {
 	noCache := &strings.Builder{}
-	fmt.Fprintf(noCache, "0.%d", rand.Int63n(1e17))
+	fmt.Fprintf(noCache, "0.%017d", rand.Int63n(1e17))
 	return noCache.String()
 }
 
