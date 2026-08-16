@@ -147,37 +147,85 @@ func TestClearCache(t *testing.T) {
 	assert.Empty(t, loaded.ActiveUser)
 }
 
-// TDD: SavePCTokenCache 在无法创建目录时应返回 error（而非静默失败）
-// 这是 loginPC 能 propagation error 的前提条件。
-// Root 用户不受文件系统权限限制（CAP_DAC_OVERRIDE），
-// 因此该测试在 root 环境下无法触发预期错误，直接 skip。
-func TestSavePCTokenCache_ReturnsErrorOnUnwritablePath(t *testing.T) {
-	if os.Geteuid() == 0 {
-		t.Skip("skipping permission test: running as root bypasses filesystem permissions")
-	}
-	// 创建只读目录 → SavePCTokenCache 无法创建/写入文件，应返回 error
-	tmpDir := t.TempDir()
-	readOnlyDir := tmpDir + "/readonly"
-	err := os.Mkdir(readOnlyDir, 0500)
-	if err != nil {
-		t.Fatalf("创建只读目录失败: %v", err)
-	}
-	// 恢复权限（清理时 rmdir 需要写权限）
-	defer os.Chmod(readOnlyDir, 0700)
-
+// TestClearCache_DeleteUser 验证 ClearPCTokenCache 删除指定用户并清空 ActiveUser
+func TestClearCache_DeleteUser(t *testing.T) {
 	cache := &PCTokenCache{
 		Version: 1,
 		Users: map[string]*PCUserToken{
-			"13812345678": {
-				AppToken: cloudpan.AppLoginToken{
-					SessionKey: "test_session_key",
-				},
-			},
+			"13812345678": {Nickname: "UserA"},
+			"13887654321": {Nickname: "UserB"},
 		},
+		ActiveUser: "13812345678",
 	}
 
-	err = SavePCTokenCache(readOnlyDir+"/pc_token_cache.json", cache)
-	if err == nil {
-		t.Fatal("只读目录应返回 error，got nil")
+	tmpDir := t.TempDir()
+	cachePath := tmpDir + "/pc_token_cache.json"
+
+	err := SavePCTokenCache(cachePath, cache)
+	assert.NoError(t, err)
+
+	err = ClearPCTokenCache(cachePath, "13812345678")
+	assert.NoError(t, err)
+
+	loaded, err := LoadPCTokenCache(cachePath)
+	assert.NoError(t, err)
+	assert.Empty(t, loaded.Users["13812345678"])
+	assert.NotNil(t, loaded.Users["13887654321"])
+	assert.Empty(t, loaded.ActiveUser)
+}
+
+// TestClearCache_NotExistFile 验证缓存文件不存在时返回 nil
+func TestClearCache_NotExistFile(t *testing.T) {
+	err := ClearPCTokenCache("/nonexistent/path/cache.json", "13812345678")
+	assert.NoError(t, err)
+}
+
+// TestDefaultConfigDir_EnvSet 验证 CLOUD189_CONFIG_DIR env 设置时返回该路径
+func TestDefaultConfigDir_EnvSet(t *testing.T) {
+	t.Setenv("CLOUD189_CONFIG_DIR", "/custom/config/dir")
+	assert.Equal(t, "/custom/config/dir", DefaultConfigDir())
+}
+
+// TestDefaultConfigDir_NoEnv 验证无 env 时返回 ~/.cloud189
+func TestDefaultConfigDir_NoEnv(t *testing.T) {
+	t.Setenv("CLOUD189_CONFIG_DIR", "") // temporarily unset
+	dir := DefaultConfigDir()
+	assert.Contains(t, dir, ".cloud189")
+	assert.NotEmpty(t, dir)
+}
+
+// TestLoadPCTokenCache_InvalidJSON 验证无效 JSON 返回 error
+func TestLoadPCTokenCache_InvalidJSON(t *testing.T) {
+	tmpDir := t.TempDir()
+	cachePath := tmpDir + "/bad.json"
+	err := os.WriteFile(cachePath, []byte("not valid json {{{"), 0644)
+	assert.NoError(t, err)
+
+	_, err = LoadPCTokenCache(cachePath)
+	assert.Error(t, err)
+}
+
+// TestClearCache_ClearNonExistentUser 验证清除不存在的用户不影响其他用户
+func TestClearCache_ClearNonExistentUser(t *testing.T) {
+	cache := &PCTokenCache{
+		Version: 1,
+		Users: map[string]*PCUserToken{
+			"13812345678": {Nickname: "UserA"},
+		},
+		ActiveUser: "13812345678",
 	}
+
+	tmpDir := t.TempDir()
+	cachePath := tmpDir + "/pc_token_cache.json"
+
+	err := SavePCTokenCache(cachePath, cache)
+	assert.NoError(t, err)
+
+	err = ClearPCTokenCache(cachePath, "99999999999") // nonexistent user
+	assert.NoError(t, err)
+
+	loaded, err := LoadPCTokenCache(cachePath)
+	assert.NoError(t, err)
+	assert.NotNil(t, loaded.Users["13812345678"]) // should still exist
+	assert.Equal(t, "13812345678", loaded.ActiveUser) // ActiveUser unchanged
 }

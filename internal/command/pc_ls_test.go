@@ -89,3 +89,29 @@ func TestCmdPcLs_Registration(t *testing.T) {
 		}
 	}
 }
+
+// ===================== resolveLsTarget (API path) =====================
+// Note: resolveLsTarget calls pc.AppFileInfoByPath which uses AppGetAllFileList
+// internally. The API response format is complex and requires httptest mocking
+// of the file listing endpoint. The root/empty path tests below cover the
+// short-circuit branches that don't need HTTP.
+
+func TestResolveLsTarget_RootPath(t *testing.T) {
+	id, err := resolveLsTarget(nil, "/")
+	if err != nil {
+		t.Fatalf("resolveLsTarget(/): %v", err)
+	}
+	if id != "-11" {
+		t.Errorf("id = %q, want -11", id)
+	}
+}
+
+func TestResolveLsTarget_EmptyPath(t *testing.T) {
+	id, err := resolveLsTarget(nil, "")
+	if err != nil {
+		t.Fatalf("resolveLsTarget(empty): %v", err)
+	}
+	if id != "-11" {
+		t.Errorf("id = %q, want -11", id)
+	}
+}

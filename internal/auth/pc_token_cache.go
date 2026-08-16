@@ -2,7 +2,9 @@ package auth
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
@@ -113,7 +115,7 @@ func ClearPCTokenCache(path string, phone string) error {
 	cache, err := LoadPCTokenCache(path)
 	if err != nil {
 		// 缓存文件不存在 → 已经是空，直接返回
-		if os.IsNotExist(err) {
+		if errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
 		return err
